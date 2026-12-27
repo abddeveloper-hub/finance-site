@@ -891,6 +891,11 @@
     legendInItem: document.getElementById("legendInItem"),
     chartContainer: document.getElementById("chartContainer"),
     chartTooltip: document.getElementById("chartTooltip"),
+    heatmapTitle: document.getElementById("heatmapTitle"),
+    heatmapBadge: document.getElementById("heatmapBadge"),
+    heatmapGrid: document.getElementById("heatmapGrid"),
+    heatmapDetailText: document.getElementById("heatmapDetailText"),
+    heatmapViewDayBtn: document.getElementById("heatmapViewDayBtn"),
     paymentSplitCard: document.getElementById("paymentSplitCard"),
     paymentSplitBar: document.getElementById("paymentSplitBar"),
     paymentSplitGrid: document.getElementById("paymentSplitGrid"),
@@ -2086,6 +2091,7 @@
     renderDonutChart(el.expenseDonutBody, expenses, "expense");
     renderDonutChart(el.incomeDonutBody, incomes, "income");
     renderChart(periodEntries);
+    renderNoSpendHeatmap();
     renderPaymentMethodSplit(periodEntries);
     renderBreakdownList(el.expenseBreakdownList, expenses, "expense");
     renderBreakdownList(el.incomeBreakdownList, incomes, "income");
@@ -2330,6 +2336,124 @@
     visual.appendChild(center);
     container.appendChild(visual);
     container.appendChild(legend);
+  }
+
+  let selectedHeatmapDate = "";
+
+  function renderNoSpendHeatmap() {
+    el.heatmapGrid.textContent = "";
+    const targetMonth = ui.period === "all" ? toMonthStr(new Date()) : ui.period;
+    const { year, month } = parseMonthStr(targetMonth);
+    const totalDays = new Date(year, month + 1, 0).getDate();
+    const firstWeekday = (new Date(year, month, 1).getDay() + 6) % 7; // Mon=0..Sun=6
+    const todayStr = getTodayStr();
+
+    el.heatmapTitle.textContent =
+      ui.period === "all"
+        ? `No-spend calendar · ${formatMonthTitle(targetMonth)}`
+        : "No-spend calendar";
+
+    const spentByDay = new Map();
+    const incByDay = new Map();
+    for (const e of state.entries) {
+      if (!e.date.startsWith(targetMonth)) continue;
+      if (e.type === "expense") {
+        spentByDay.set(e.date, (spentByDay.get(e.date) || 0) + e.amountCents);
+      } else {
+        incByDay.set(e.date, (incByDay.get(e.date) || 0) + e.amountCents);
+      }
+    }
+
+    const spentValues = [...spentByDay.values()].filter((v) => v > 0);
+    const maxSpent = spentValues.length ? Math.max(...spentValues) : 0;
+
+    let noSpendCount = 0;
+    let countedDays = 0;
+
+    // Leading blank spacer cells before day 1
+    for (let i = 0; i < firstWeekday; i += 1) {
+      const blank = document.createElement("div");
+      blank.className = "hm-cell is-empty";
+      blank.setAttribute("aria-hidden", "true");
+      el.heatmapGrid.appendChild(blank);
+    }
+
+    const cellBtns = [];
+    const showDetail = (ds) => {
+      selectedHeatmapDate = ds;
+      const spent = spentByDay.get(ds) || 0;
+      const inc = incByDay.get(ds) || 0;
+      const isFuture = ds > todayStr;
+      el.heatmapDetailText.className = isFuture ? "" : "heatmap-detail-text";
+      if (isFuture) {
+        el.heatmapDetailText.textContent = `${formatShortDay(ds)} · Upcoming`;
+        el.heatmapViewDayBtn.hidden = true;
+      } else {
+        const parts = [formatShortDay(ds)];
+        if (spent === 0) parts.push("No spend");
+        else parts.push(`Spent ${formatMoney(spent)}`);
+        if (inc > 0) parts.push(`Received ${formatMoney(inc)}`);
+        el.heatmapDetailText.textContent = parts.join(" · ");
+        el.heatmapViewDayBtn.hidden = false;
+      }
+      cellBtns.forEach((b) => b.classList.toggle("is-selected", b.dataset.date === ds));
+    };
+
+    for (let d = 1; d <= totalDays; d += 1) {
+      const ds = toDateStr(new Date(year, month, d));
+      const spent = spentByDay.get(ds) || 0;
+      const isFuture = ds > todayStr;
+      const isToday = ds === todayStr;
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.dataset.date = ds;
+      btn.className = "hm-cell";
+      btn.textContent = String(d);
+
+      if (isFuture) {
+        btn.classList.add("is-future");
+        btn.setAttribute("aria-label", `${formatShortDay(ds)}: upcoming`);
+      } else {
+        countedDays += 1;
+        if (spent === 0) {
+          noSpendCount += 1;
+          btn.classList.add("is-nospend");
+          btn.setAttribute("aria-label", `${formatShortDay(ds)}: no spend`);
+        } else {
+          const ratio = maxSpent > 0 ? spent / maxSpent : 0;
+          if (ratio >= 0.65) btn.classList.add("is-lvl3");
+          else if (ratio >= 0.3) btn.classList.add("is-lvl2");
+          else btn.classList.add("is-lvl1");
+          btn.setAttribute("aria-label", `${formatShortDay(ds)}: spent ${formatMoney(spent)}`);
+        }
+      }
+
+      if (isToday) btn.classList.add("is-today");
+      btn.addEventListener("mouseenter", () => showDetail(ds));
+      btn.addEventListener("focus", () => showDetail(ds));
+      btn.addEventListener("click", () => showDetail(ds));
+
+      cellBtns.push(btn);
+      el.heatmapGrid.appendChild(btn);
+    }
+
+    el.heatmapBadge.textContent =
+      countedDays === 0
+        ? "Upcoming month"
+        : `${noSpendCount} no-spend ${noSpendCount === 1 ? "day" : "days"}`;
+
+    // Reset default detail prompt or keep selected date if in this month
+    if (selectedHeatmapDate && selectedHeatmapDate.startsWith(targetMonth)) {
+      showDetail(selectedHeatmapDate);
+    } else if (targetMonth === toMonthStr(new Date())) {
+      showDetail(todayStr);
+    } else {
+      selectedHeatmapDate = "";
+      el.heatmapDetailText.className = "";
+      el.heatmapDetailText.textContent = "Tap a day to inspect spending";
+      el.heatmapViewDayBtn.hidden = true;
+    }
   }
 
   function renderPaymentMethodSplit(periodEntries) {
@@ -4054,6 +4178,20 @@
     // Starting balances modal (Cash in hand & UPI / Bank)
     el.openWalletModalBtn.addEventListener("click", openWalletModal);
     el.walletAdjustForm.addEventListener("submit", handleWalletAdjustSubmit);
+
+    // No-spend calendar "View day" jump
+    el.heatmapViewDayBtn.addEventListener("click", () => {
+      if (!selectedHeatmapDate) return;
+      ui.period = selectedHeatmapDate.slice(0, 7);
+      ui.view = "log";
+      ui.filterType = "all";
+      ui.filterCategory = "all";
+      ui.searchQuery = selectedHeatmapDate;
+      el.searchInput.value = selectedHeatmapDate;
+      syncFilterTypeButtons();
+      renderAll();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
 
     // Footer & mobile bottom-bar History modal
     el.footerHistoryBtn.addEventListener("click", openHistoryModal);

@@ -393,6 +393,33 @@
           <div class="chart-tooltip" id="chartTooltip" role="status" hidden></div>
         </section>
 
+        <!-- No-Spend Day Calendar Heatmap -->
+        <section class="card heatmap-card" aria-labelledby="heatmapTitle">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="heatmapTitle">No-spend calendar</h2>
+              <p class="card-subtitle" id="heatmapSubtitle">Green days mean zero spent. Tap any day to view its logs.</p>
+            </div>
+            <span class="heatmap-badge" id="heatmapBadge">—</span>
+          </div>
+          <div class="heatmap-weekdays" aria-hidden="true">
+            <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
+          </div>
+          <div class="heatmap-grid" id="heatmapGrid" role="grid" aria-label="Monthly spending calendar"></div>
+          <div class="heatmap-footer">
+            <div class="heatmap-legend" aria-hidden="true">
+              <span class="hm-leg-item"><span class="hm-swatch is-nospend"></span>No spend</span>
+              <span class="hm-leg-item"><span class="hm-swatch is-lvl1"></span>Low</span>
+              <span class="hm-leg-item"><span class="hm-swatch is-lvl2"></span>Medium</span>
+              <span class="hm-leg-item"><span class="hm-swatch is-lvl3"></span>High</span>
+            </div>
+            <div class="heatmap-detail" id="heatmapDetail">
+              <span id="heatmapDetailText">Tap a day to inspect spending</span>
+              <button type="button" class="btn btn-subtle btn-sm" id="heatmapViewDayBtn" hidden>View day</button>
+            </div>
+          </div>
+        </section>
+
         <!-- Payment Methods Split Diagram -->
         <section class="card payment-card" id="paymentSplitCard" aria-labelledby="paymentSplitTitle">
           <div class="card-header">

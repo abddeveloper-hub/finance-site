@@ -2012,6 +2012,195 @@ a:focus-visible,
   text-align: right;
 }
 
+/* ---------- No-Spend Day Calendar Heatmap ---------- */
+.heatmap-card {
+  margin-bottom: 18px;
+}
+
+.heatmap-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 0.78rem;
+  font-weight: 600;
+  background: var(--in-bg);
+  border: 1px solid var(--in-border);
+  color: var(--in);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.heatmap-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 6px;
+  text-align: center;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.heatmap-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.hm-cell {
+  aspect-ratio: 1 / 1;
+  max-height: 58px;
+  width: 100%;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: #ffffff;
+  color: var(--text);
+  font-size: 0.82rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.1s ease, border-color 0.12s ease;
+}
+
+.hm-cell:hover {
+  border-color: var(--text);
+}
+
+.hm-cell:active {
+  transform: scale(0.96);
+}
+
+.hm-cell.is-empty {
+  border: 0;
+  background: transparent;
+  pointer-events: none;
+}
+
+.hm-cell.is-future {
+  background: #fafafa;
+  border-style: dashed;
+  border-color: #e6e8ec;
+  color: var(--text-light);
+  font-weight: 500;
+}
+
+.hm-cell.is-nospend {
+  background: var(--in-bg);
+  border-color: #a7f3d0;
+  color: var(--in);
+}
+
+.hm-cell.is-lvl1 {
+  background: #f3f4f6;
+  border-color: #e5e7eb;
+  color: var(--text);
+}
+
+.hm-cell.is-lvl2 {
+  background: #d1d5db;
+  border-color: #9ca3af;
+  color: #111827;
+}
+
+.hm-cell.is-lvl3 {
+  background: #111827;
+  border-color: #111827;
+  color: #ffffff;
+}
+
+.hm-cell.is-today {
+  box-shadow: 0 0 0 2px #111827;
+}
+
+.hm-cell.is-selected {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+.heatmap-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #f1f3f5;
+  flex-wrap: wrap;
+}
+
+.heatmap-legend {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.hm-leg-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.hm-swatch {
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  border: 1px solid var(--border);
+  display: inline-block;
+}
+
+.hm-swatch.is-nospend {
+  background: var(--in-bg);
+  border-color: #a7f3d0;
+}
+
+.hm-swatch.is-lvl1 {
+  background: #f3f4f6;
+}
+
+.hm-swatch.is-lvl2 {
+  background: #d1d5db;
+  border-color: #9ca3af;
+}
+
+.hm-swatch.is-lvl3 {
+  background: #111827;
+  border-color: #111827;
+}
+
+.heatmap-detail {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  flex-wrap: wrap;
+}
+
+.heatmap-detail-text {
+  font-weight: 560;
+  color: var(--text);
+}
+
+@media (max-width: 480px) {
+  .heatmap-weekdays,
+  .heatmap-grid {
+    gap: 4px;
+  }
+
+  .hm-cell {
+    border-radius: 8px;
+    font-size: 0.76rem;
+  }
+}
+
 /* Payment Method Split */
 .payment-card {
   margin-bottom: 18px;
@@ -2623,7 +2812,8 @@ body.is-privacy-hidden .cash-line-val,
 body.is-privacy-hidden .hist-log-amt,
 body.is-privacy-hidden .activity-text,
 body.is-privacy-hidden .wallet-chip,
-body.is-privacy-hidden .card-split-line {
+body.is-privacy-hidden .card-split-line,
+body.is-privacy-hidden .heatmap-detail-text {
   filter: blur(6px);
   user-select: none;
   transition: filter 0.16s ease;
