@@ -113,12 +113,16 @@
         </div>
       </div>
 
-      <!-- 4 Clear Summary Cards (shared by all views) -->
+      <!-- 3 Clear Summary Cards (shared by all views) -->
       <section class="summary-grid" aria-label="Money overview">
         <div class="summary-card">
-          <div class="summary-label">Balance</div>
+          <div class="summary-card-top">
+            <div class="summary-label">Balance</div>
+            <button type="button" class="text-link balance-adjust-link" id="openWalletModalBtn">Set starting</button>
+          </div>
           <div class="summary-value" id="balanceValue">₹0</div>
-          <div class="summary-meta" id="balanceMeta">Received minus spent</div>
+          <div class="summary-meta" id="balanceMeta">Cash in hand + UPI / Bank</div>
+          <div class="method-mini-split" id="balanceSplitWrap"></div>
         </div>
         <div class="summary-card">
           <div class="summary-label">
@@ -127,6 +131,7 @@
           </div>
           <div class="summary-value is-in" id="receivedValue">₹0</div>
           <div class="summary-meta" id="receivedMeta">0 entries</div>
+          <div class="card-split-line" id="receivedSplitLine"></div>
         </div>
         <div class="summary-card">
           <div class="summary-label">
@@ -135,6 +140,7 @@
           </div>
           <div class="summary-value is-out" id="spentValue">₹0</div>
           <div class="summary-meta" id="spentMeta">0 entries</div>
+          <div class="card-split-line" id="spentSplitLine"></div>
           <div class="budget-wrap" id="budgetWrap" hidden>
             <div class="budget-track" role="progressbar" id="budgetProgress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Monthly spending limit usage">
               <div class="budget-fill" id="budgetFill"></div>
@@ -142,17 +148,6 @@
             <div class="budget-caption" id="budgetCaption"></div>
           </div>
         </div>
-        <button type="button" class="summary-card summary-card-btn" id="cashInHandCardBtn" aria-haspopup="dialog" aria-controls="cashModal">
-          <div class="summary-label">
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect x="2" y="6" width="20" height="12" rx="2" />
-              <circle cx="12" cy="12" r="2.2" />
-            </svg>
-            Cash in hand
-          </div>
-          <div class="summary-value" id="cashInHandValue">₹0</div>
-          <div class="summary-meta" id="cashInHandMeta">Tap to set / view</div>
-        </button>
       </section>
 
       <!-- This Month vs Last Month plain-English line -->
@@ -180,18 +175,9 @@
               <h2 class="card-title" id="quickAddTitle">Add entry</h2>
               <span class="shortcut-hint" aria-hidden="true">Press <kbd>N</kbd> to focus amount</span>
             </div>
-            <div class="quick-add-actions">
-              <div class="segmented" role="group" aria-label="Entry type">
-                <button type="button" class="seg-btn is-active is-expense" data-type="expense" id="typeExpenseBtn">Spent</button>
-                <button type="button" class="seg-btn is-income" data-type="income" id="typeIncomeBtn">Received</button>
-              </div>
-              <button type="button" class="btn btn-subtle btn-sm cash-pill-btn" id="quickCashInHandBtn" aria-haspopup="dialog" aria-controls="cashModal">
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <rect x="2" y="6" width="20" height="12" rx="2" />
-                  <circle cx="12" cy="12" r="2.2" />
-                </svg>
-                <span>Cash in hand</span>
-              </button>
+            <div class="segmented" role="group" aria-label="Entry type">
+              <button type="button" class="seg-btn is-active is-expense" data-type="expense" id="typeExpenseBtn">Spent</button>
+              <button type="button" class="seg-btn is-income" data-type="income" id="typeIncomeBtn">Received</button>
             </div>
           </div>
 
@@ -251,7 +237,7 @@
                 <label class="field-label" for="entryMethod">Paid by</label>
                 <select id="entryMethod" class="input select">
                   <option value="UPI / Bank">UPI / Bank</option>
-                  <option value="Cash">Cash</option>
+                  <option value="Cash">Cash in hand</option>
                   <option value="Card">Card</option>
                   <option value="Other">Other</option>
                 </select>
@@ -687,7 +673,7 @@
             <label class="field-label" for="editMethod">Paid by</label>
             <select id="editMethod" class="input select">
               <option value="UPI / Bank">UPI / Bank</option>
-              <option value="Cash">Cash</option>
+              <option value="Cash">Cash in hand</option>
               <option value="Card">Card</option>
               <option value="Other">Other</option>
             </select>
@@ -707,55 +693,62 @@
     </div>
   </div>
 
-  <!-- Cash in Hand Modal -->
-  <div class="modal-backdrop" id="cashModal" hidden role="dialog" aria-modal="true" aria-labelledby="cashModalTitle">
+  <!-- Starting Balances Modal (Cash in hand & UPI / Bank) -->
+  <div class="modal-backdrop" id="walletModal" hidden role="dialog" aria-modal="true" aria-labelledby="walletModalTitle">
     <div class="modal-card">
       <div class="sheet-handle" aria-hidden="true"></div>
       <div class="modal-header">
-        <h2 class="modal-title" id="cashModalTitle">Cash in hand</h2>
-        <button type="button" class="icon-btn" data-close-modal="cashModal" aria-label="Close">
+        <h2 class="modal-title" id="walletModalTitle">Cash &amp; UPI balances</h2>
+        <button type="button" class="icon-btn" data-close-modal="walletModal" aria-label="Close">
           <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 5l10 10M15 5l-10 10" /></svg>
         </button>
       </div>
 
       <div class="modal-body">
         <div class="cash-total-box">
-          <span class="cash-total-label">Current cash in wallet</span>
-          <span class="cash-total-value" id="cashModalTotal">₹0</span>
+          <span class="cash-total-label">Total balance (all money you have)</span>
+          <span class="cash-total-value" id="walletModalTotal">₹0</span>
         </div>
 
-        <div class="cash-breakdown" id="cashModalBreakdown">
+        <div class="cash-breakdown" id="walletModalBreakdown">
           <div class="cash-line">
-            <span>Starting cash</span>
-            <span class="cash-line-val" id="cashOpeningVal">₹0</span>
+            <span>Cash in hand</span>
+            <span class="cash-line-val" id="walletCashNowVal">₹0</span>
           </div>
           <div class="cash-line">
-            <span>Cash received (all time)</span>
-            <span class="cash-line-val is-in" id="cashReceivedVal">+ ₹0</span>
+            <span>UPI / Bank</span>
+            <span class="cash-line-val" id="walletUpiNowVal">₹0</span>
           </div>
-          <div class="cash-line">
-            <span>Cash spent (all time)</span>
-            <span class="cash-line-val is-out" id="cashSpentVal">− ₹0</span>
+          <div class="cash-line" id="walletOtherRow" hidden>
+            <span>Card / Other</span>
+            <span class="cash-line-val" id="walletOtherNowVal">₹0</span>
           </div>
         </div>
 
-        <form id="cashAdjustForm" class="cash-adjust-form" novalidate>
-          <label class="field-label" for="cashActualInput">Set exact cash you have right now</label>
-          <div class="cash-adjust-row">
-            <div class="amount-input-wrap" style="flex: 1;">
-              <span class="currency-prefix" id="cashCurrencyPrefix">₹</span>
-              <input id="cashActualInput" type="text" inputmode="decimal" autocomplete="off" class="input input-amount" placeholder="0" />
+        <form id="walletAdjustForm" class="cash-adjust-form" novalidate>
+          <p class="settings-helper">Have money already in your wallet or bank that was never added as &ldquo;Received&rdquo;? Set your exact amounts below so Balance matches reality.</p>
+          <div class="field-row-2">
+            <div class="field">
+              <label class="field-label" for="walletCashInput">Cash in hand right now</label>
+              <div class="amount-input-wrap">
+                <span class="currency-prefix" id="walletCashPrefix">₹</span>
+                <input id="walletCashInput" type="text" inputmode="decimal" autocomplete="off" class="input input-amount" placeholder="0" />
+              </div>
             </div>
-            <button type="submit" class="btn btn-primary btn-sm cash-set-btn">Update</button>
+            <div class="field">
+              <label class="field-label" for="walletUpiInput">UPI / Bank right now</label>
+              <div class="amount-input-wrap">
+                <span class="currency-prefix" id="walletUpiPrefix">₹</span>
+                <input id="walletUpiInput" type="text" inputmode="decimal" autocomplete="off" class="input input-amount" placeholder="0" />
+              </div>
+            </div>
           </div>
-          <p class="settings-helper">Daybook adjusts your starting cash automatically so this matches your wallet.</p>
-          <p class="form-error" id="cashAdjustError" role="alert" hidden></p>
+          <p class="form-error" id="walletAdjustError" role="alert" hidden></p>
+          <div class="modal-footer" style="padding-top: 4px;">
+            <button type="button" class="btn btn-subtle btn-sm" data-close-modal="walletModal">Cancel</button>
+            <button type="submit" class="btn btn-primary btn-sm">Save balances</button>
+          </div>
         </form>
-
-        <div class="backup-actions">
-          <button type="button" class="btn btn-subtle btn-sm" id="addCashEntryBtn">+ Add cash entry</button>
-          <button type="button" class="btn btn-subtle btn-sm" id="viewCashEntriesBtn">View cash log</button>
-        </div>
       </div>
     </div>
   </div>

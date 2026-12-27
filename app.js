@@ -370,6 +370,7 @@
         currency: "INR",
         monthlyLimitCents: null,
         openingCashCents: 0,
+        openingUpiCents: 0,
         sampleBannerDismissed: false,
         hideAmounts: false,
       },
@@ -619,6 +620,9 @@
     const openingCashCents = Number.isFinite(parsed.settings?.openingCashCents)
       ? Math.round(parsed.settings.openingCashCents)
       : 0;
+    const openingUpiCents = Number.isFinite(parsed.settings?.openingUpiCents)
+      ? Math.round(parsed.settings.openingUpiCents)
+      : 0;
 
     return {
       entries,
@@ -633,6 +637,7 @@
         currency,
         monthlyLimitCents,
         openingCashCents,
+        openingUpiCents,
         sampleBannerDismissed: Boolean(parsed.settings?.sampleBannerDismissed),
         hideAmounts: Boolean(parsed.settings?.hideAmounts),
       },
@@ -818,21 +823,22 @@
     receivedMeta: document.getElementById("receivedMeta"),
     spentValue: document.getElementById("spentValue"),
     spentMeta: document.getElementById("spentMeta"),
-    cashInHandCardBtn: document.getElementById("cashInHandCardBtn"),
-    cashInHandValue: document.getElementById("cashInHandValue"),
-    cashInHandMeta: document.getElementById("cashInHandMeta"),
-    quickCashInHandBtn: document.getElementById("quickCashInHandBtn"),
-    cashModal: document.getElementById("cashModal"),
-    cashModalTotal: document.getElementById("cashModalTotal"),
-    cashOpeningVal: document.getElementById("cashOpeningVal"),
-    cashReceivedVal: document.getElementById("cashReceivedVal"),
-    cashSpentVal: document.getElementById("cashSpentVal"),
-    cashCurrencyPrefix: document.getElementById("cashCurrencyPrefix"),
-    cashAdjustForm: document.getElementById("cashAdjustForm"),
-    cashActualInput: document.getElementById("cashActualInput"),
-    cashAdjustError: document.getElementById("cashAdjustError"),
-    addCashEntryBtn: document.getElementById("addCashEntryBtn"),
-    viewCashEntriesBtn: document.getElementById("viewCashEntriesBtn"),
+    openWalletModalBtn: document.getElementById("openWalletModalBtn"),
+    balanceSplitWrap: document.getElementById("balanceSplitWrap"),
+    receivedSplitLine: document.getElementById("receivedSplitLine"),
+    spentSplitLine: document.getElementById("spentSplitLine"),
+    walletModal: document.getElementById("walletModal"),
+    walletModalTotal: document.getElementById("walletModalTotal"),
+    walletCashNowVal: document.getElementById("walletCashNowVal"),
+    walletUpiNowVal: document.getElementById("walletUpiNowVal"),
+    walletOtherRow: document.getElementById("walletOtherRow"),
+    walletOtherNowVal: document.getElementById("walletOtherNowVal"),
+    walletAdjustForm: document.getElementById("walletAdjustForm"),
+    walletCashPrefix: document.getElementById("walletCashPrefix"),
+    walletUpiPrefix: document.getElementById("walletUpiPrefix"),
+    walletCashInput: document.getElementById("walletCashInput"),
+    walletUpiInput: document.getElementById("walletUpiInput"),
+    walletAdjustError: document.getElementById("walletAdjustError"),
     budgetWrap: document.getElementById("budgetWrap"),
     budgetProgress: document.getElementById("budgetProgress"),
     budgetFill: document.getElementById("budgetFill"),
@@ -1462,10 +1468,12 @@
     const meta = CURRENCIES[curCode];
     el.quickCurrencyPrefix.textContent = meta.symbol;
     el.editCurrencyPrefix.textContent = meta.symbol;
-    el.cashCurrencyPrefix.textContent = meta.symbol;
+    el.walletCashPrefix.textContent = meta.symbol;
+    el.walletUpiPrefix.textContent = meta.symbol;
     el.entryAmount.classList.toggle("has-wide-prefix", meta.wide);
     el.editAmount.classList.toggle("has-wide-prefix", meta.wide);
-    el.cashActualInput.classList.toggle("has-wide-prefix", meta.wide);
+    el.walletCashInput.classList.toggle("has-wide-prefix", meta.wide);
+    el.walletUpiInput.classList.toggle("has-wide-prefix", meta.wide);
   }
 
   function renderSampleBanner() {
@@ -1516,31 +1524,116 @@
     }
   }
 
+  function computeMethodSplits(entries) {
+    const out = {
+      cashIn: 0, cashOut: 0,
+      upiIn: 0, upiOut: 0,
+      otherIn: 0, otherOut: 0,
+    };
+    for (const e of entries) {
+      if (e.method === "Cash") {
+        if (e.type === "income") out.cashIn += e.amountCents;
+        else out.cashOut += e.amountCents;
+      } else if (e.method === "UPI / Bank") {
+        if (e.type === "income") out.upiIn += e.amountCents;
+        else out.upiOut += e.amountCents;
+      } else {
+        if (e.type === "income") out.otherIn += e.amountCents;
+        else out.otherOut += e.amountCents;
+      }
+    }
+    return out;
+  }
+
+  function computeWalletBalances() {
+    const openingCashCents = Number.isFinite(state.settings.openingCashCents)
+      ? state.settings.openingCashCents
+      : 0;
+    const openingUpiCents = Number.isFinite(state.settings.openingUpiCents)
+      ? state.settings.openingUpiCents
+      : 0;
+    const all = computeMethodSplits(state.entries);
+    const cashCents = openingCashCents + all.cashIn - all.cashOut;
+    const upiCents = openingUpiCents + all.upiIn - all.upiOut;
+    const otherCents = all.otherIn - all.otherOut;
+    return {
+      openingCashCents,
+      openingUpiCents,
+      all,
+      cashCents,
+      upiCents,
+      otherCents,
+      totalCents: cashCents + upiCents + otherCents,
+    };
+  }
+
+  function jumpToMethodFilter(methodLabel) {
+    ui.view = "log";
+    ui.filterType = "all";
+    ui.filterCategory = "all";
+    ui.searchQuery = methodLabel;
+    el.searchInput.value = methodLabel;
+    syncFilterTypeButtons();
+    renderAll();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
   function renderSummaryCards(periodEntries) {
     const { incomeCents, expenseCents, balanceCents, incomeCount, expenseCount } =
       computeTotals(periodEntries);
+    const periodSplit = computeMethodSplits(periodEntries);
+    const wallet = computeWalletBalances();
+    const hasOpening = wallet.openingCashCents !== 0 || wallet.openingUpiCents !== 0;
 
-    el.balanceValue.textContent = formatMoney(balanceCents);
-    el.balanceValue.classList.toggle("is-out", balanceCents < 0);
+    // Show combined Cash in hand + UPI / Bank (+ Card/Other) so Balance always equals the exact split
+    const displayBalance = ui.period === "all" || hasOpening ? wallet.totalCents : balanceCents;
+    const displayCash = ui.period === "all" || hasOpening ? wallet.cashCents : periodSplit.cashIn - periodSplit.cashOut;
+    const displayUpi = ui.period === "all" || hasOpening ? wallet.upiCents : periodSplit.upiIn - periodSplit.upiOut;
+    const displayOther = ui.period === "all" || hasOpening ? wallet.otherCents : periodSplit.otherIn - periodSplit.otherOut;
+
+    el.balanceValue.textContent = formatMoney(displayBalance);
+    el.balanceValue.classList.toggle("is-out", displayBalance < 0);
     el.balanceMeta.textContent =
-      balanceCents < 0
-        ? "Spent more than received"
-        : ui.period === "all"
-          ? "Total across all entries"
-          : "Received minus spent";
+      displayBalance < 0
+        ? "Spent more than available"
+        : ui.period === "all" || hasOpening
+          ? "Total Cash in hand + UPI"
+          : "This month · Cash + UPI";
+
+    // Clickable split chips directly under Balance differentiating Cash in hand vs UPI
+    el.balanceSplitWrap.textContent = "";
+    const chipDefs = [
+      { label: "Cash in hand", cents: displayCash, color: "#0d9488", query: "Cash" },
+      { label: "UPI / Bank", cents: displayUpi, color: "#111827", query: "UPI / Bank" },
+    ];
+    if (displayOther !== 0) {
+      chipDefs.push({ label: "Card / Other", cents: displayOther, color: "#2563eb", query: "Card" });
+    }
+    for (const c of chipDefs) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `wallet-chip ${c.cents < 0 ? "is-out" : ""}`;
+      btn.title = `Filter entries by ${c.label}`;
+      btn.addEventListener("click", () => jumpToMethodFilter(c.query));
+      const dot = document.createElement("span");
+      dot.className = "color-dot";
+      dot.style.background = c.color;
+      btn.appendChild(dot);
+      btn.appendChild(document.createTextNode(`${c.label}: ${formatMoney(c.cents)}`));
+      el.balanceSplitWrap.appendChild(btn);
+    }
 
     el.receivedValue.textContent = formatMoney(incomeCents);
     el.receivedMeta.textContent = `${incomeCount} ${incomeCount === 1 ? "entry" : "entries"}`;
+    const recParts = [`Cash ${formatMoney(periodSplit.cashIn)}`, `UPI ${formatMoney(periodSplit.upiIn)}`];
+    if (periodSplit.otherIn > 0) recParts.push(`Other ${formatMoney(periodSplit.otherIn)}`);
+    el.receivedSplitLine.textContent = recParts.join(" · ");
 
     el.spentValue.textContent = formatMoney(expenseCents);
     el.spentMeta.textContent = `${expenseCount} ${expenseCount === 1 ? "entry" : "entries"}`;
-
-    // Live Cash in hand (across all time: starting cash + cash received - cash spent)
-    const cashStats = computeCashInHand();
-    el.cashInHandValue.textContent = formatMoney(cashStats.currentCents);
-    el.cashInHandValue.classList.toggle("is-out", cashStats.currentCents < 0);
-    el.cashInHandMeta.textContent =
-      cashStats.currentCents < 0 ? "Tap to update wallet" : "Tap to set / view";
+    const spParts = [`Cash ${formatMoney(periodSplit.cashOut)}`, `UPI ${formatMoney(periodSplit.upiOut)}`];
+    if (periodSplit.otherOut > 0) spParts.push(`Other ${formatMoney(periodSplit.otherOut)}`);
+    el.spentSplitLine.textContent = spParts.join(" · ");
 
     // Optional spending limit bar (monthly view only)
     const limit = state.settings.monthlyLimitCents;
@@ -1562,57 +1655,50 @@
     }
   }
 
-  function computeCashInHand() {
-    const openingCents = Number.isFinite(state.settings.openingCashCents)
-      ? state.settings.openingCashCents
-      : 0;
-    let receivedCents = 0;
-    let spentCents = 0;
-    for (const e of state.entries) {
-      if (e.method === "Cash") {
-        if (e.type === "income") receivedCents += e.amountCents;
-        else spentCents += e.amountCents;
-      }
-    }
-    return {
-      openingCents,
-      receivedCents,
-      spentCents,
-      currentCents: openingCents + receivedCents - spentCents,
-    };
+  function openWalletModal() {
+    const w = computeWalletBalances();
+    el.walletModalTotal.textContent = formatMoney(w.totalCents);
+    el.walletModalTotal.classList.toggle("is-out", w.totalCents < 0);
+    el.walletCashNowVal.textContent = formatMoney(w.cashCents);
+    el.walletCashNowVal.classList.toggle("is-out", w.cashCents < 0);
+    el.walletUpiNowVal.textContent = formatMoney(w.upiCents);
+    el.walletUpiNowVal.classList.toggle("is-out", w.upiCents < 0);
+    el.walletOtherRow.hidden = w.otherCents === 0;
+    el.walletOtherNowVal.textContent = formatMoney(w.otherCents);
+    el.walletCashInput.value = w.cashCents >= 0 ? centsToInput(w.cashCents) : "";
+    el.walletUpiInput.value = w.upiCents >= 0 ? centsToInput(w.upiCents) : "";
+    el.walletAdjustError.hidden = true;
+    el.walletModal.hidden = false;
+    setTimeout(() => el.walletCashInput.focus(), 40);
   }
 
-  function openCashModal() {
-    const stats = computeCashInHand();
-    el.cashModalTotal.textContent = formatMoney(stats.currentCents);
-    el.cashModalTotal.classList.toggle("is-out", stats.currentCents < 0);
-    el.cashOpeningVal.textContent = formatMoney(stats.openingCents);
-    el.cashReceivedVal.textContent = formatMoney(stats.receivedCents, { showPlus: stats.receivedCents > 0 });
-    el.cashSpentVal.textContent = formatMoney(stats.spentCents, { showMinus: stats.spentCents > 0 });
-    el.cashActualInput.value = stats.currentCents >= 0 ? centsToInput(stats.currentCents) : "";
-    el.cashAdjustError.hidden = true;
-    el.cashModal.hidden = false;
-    setTimeout(() => el.cashActualInput.focus(), 40);
+  function parseZeroOrPositiveCents(rawInput) {
+    const cleaned = String(rawInput || "").replace(/,/g, "").trim();
+    if (!cleaned || /^0+(\.0{1,2})?$/.test(cleaned)) return 0;
+    return parseAmountToCents(cleaned);
   }
 
-  function handleCashAdjustSubmit(ev) {
+  function handleWalletAdjustSubmit(ev) {
     ev.preventDefault();
-    el.cashAdjustError.hidden = true;
-    const raw = el.cashActualInput.value.replace(/,/g, "").trim();
-    const targetCents = /^0+(\.0{1,2})?$/.test(raw) ? 0 : parseAmountToCents(raw);
-    if (targetCents === null) {
-      el.cashAdjustError.textContent = "Enter 0 or a valid positive cash amount.";
-      el.cashAdjustError.hidden = false;
-      el.cashActualInput.focus();
+    el.walletAdjustError.hidden = true;
+    const cashTarget = parseZeroOrPositiveCents(el.walletCashInput.value);
+    const upiTarget = parseZeroOrPositiveCents(el.walletUpiInput.value);
+    if (cashTarget === null || upiTarget === null) {
+      el.walletAdjustError.textContent = "Enter 0 or a valid positive number for Cash and UPI.";
+      el.walletAdjustError.hidden = false;
       return;
     }
-    const stats = computeCashInHand();
-    state.settings.openingCashCents = targetCents - stats.receivedCents + stats.spentCents;
-    recordActivity("edit", `Updated Cash in hand to ${formatMoney(targetCents)}`);
+    const w = computeWalletBalances();
+    state.settings.openingCashCents = cashTarget - w.all.cashIn + w.all.cashOut;
+    state.settings.openingUpiCents = upiTarget - w.all.upiIn + w.all.upiOut;
+    recordActivity(
+      "edit",
+      `Set balances — Cash in hand ${formatMoney(cashTarget)}, UPI / Bank ${formatMoney(upiTarget)}`
+    );
     saveState();
     renderAll();
-    closeModal(el.cashModal);
-    showToast(`Cash in hand updated to ${formatMoney(targetCents)}`);
+    closeModal(el.walletModal);
+    showToast(`Balances updated · Cash ${formatMoney(cashTarget)}, UPI ${formatMoney(upiTarget)}`);
   }
 
   /* ---------------- Log History Modal ---------------- */
@@ -3560,6 +3646,9 @@
           if (Number.isFinite(source.settings.openingCashCents)) {
             state.settings.openingCashCents = Math.round(source.settings.openingCashCents);
           }
+          if (Number.isFinite(source.settings.openingUpiCents)) {
+            state.settings.openingUpiCents = Math.round(source.settings.openingUpiCents);
+          }
           state.settings.sampleBannerDismissed = Boolean(source.settings.sampleBannerDismissed);
           state.settings.hideAmounts = Boolean(source.settings.hideAmounts);
         }
@@ -3961,27 +4050,9 @@
       });
     });
 
-    // Cash in hand card, button & modal
-    el.cashInHandCardBtn.addEventListener("click", openCashModal);
-    el.quickCashInHandBtn.addEventListener("click", openCashModal);
-    el.cashAdjustForm.addEventListener("submit", handleCashAdjustSubmit);
-    el.addCashEntryBtn.addEventListener("click", () => {
-      closeModal(el.cashModal);
-      el.entryMethod.value = "Cash";
-      focusQuickAdd();
-    });
-    el.viewCashEntriesBtn.addEventListener("click", () => {
-      closeModal(el.cashModal);
-      ui.view = "log";
-      ui.period = "all";
-      ui.filterType = "all";
-      ui.filterCategory = "all";
-      ui.searchQuery = "Cash";
-      el.searchInput.value = "Cash";
-      syncFilterTypeButtons();
-      renderAll();
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    });
+    // Starting balances modal (Cash in hand & UPI / Bank)
+    el.openWalletModalBtn.addEventListener("click", openWalletModal);
+    el.walletAdjustForm.addEventListener("submit", handleWalletAdjustSubmit);
 
     // Footer History modal
     el.footerHistoryBtn.addEventListener("click", openHistoryModal);
@@ -3995,7 +4066,7 @@
       showToast("Activity log cleared");
     });
 
-    [el.editModal, el.settingsModal, el.cashModal, el.historyModal].forEach((backdrop) => {
+    [el.editModal, el.settingsModal, el.walletModal, el.historyModal].forEach((backdrop) => {
       backdrop.addEventListener("click", (ev) => {
         if (ev.target === backdrop) closeModal(backdrop);
       });
@@ -4162,7 +4233,7 @@
     document.addEventListener("keydown", (ev) => {
       if (ev.key === "Escape") {
         if (!el.historyModal.hidden) closeModal(el.historyModal);
-        else if (!el.cashModal.hidden) closeModal(el.cashModal);
+        else if (!el.walletModal.hidden) closeModal(el.walletModal);
         else if (!el.editModal.hidden) closeModal(el.editModal);
         else if (!el.settingsModal.hidden) closeModal(el.settingsModal);
         else if (!el.periodPopover.hidden) togglePeriodPopover(false);
@@ -4171,7 +4242,7 @@
 
       const tag = document.activeElement?.tagName;
       const isTyping = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
-      const modalOpen = !el.editModal.hidden || !el.settingsModal.hidden || !el.cashModal.hidden || !el.historyModal.hidden;
+      const modalOpen = !el.editModal.hidden || !el.settingsModal.hidden || !el.walletModal.hidden || !el.historyModal.hidden;
       if (isTyping || modalOpen || ev.ctrlKey || ev.metaKey || ev.altKey) return;
 
       if (ev.key === "n" || ev.key === "N") {

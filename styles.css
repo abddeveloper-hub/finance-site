@@ -306,8 +306,8 @@ button {
 /* ---------- Summary Cards ---------- */
 .summary-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
   margin-bottom: 22px;
 }
 
@@ -363,31 +363,53 @@ button {
   color: var(--out);
 }
 
-.summary-card-btn {
-  text-align: left;
-  width: 100%;
-  font: inherit;
-  cursor: pointer;
-  transition: background 0.14s ease, border-color 0.14s ease;
+.summary-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 
-.summary-card-btn:hover {
+.balance-adjust-link {
+  font-size: 0.74rem;
+}
+
+.method-mini-split {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.wallet-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  font-size: 0.76rem;
+  font-weight: 560;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.wallet-chip:hover {
   background: var(--surface-hover);
   border-color: var(--border-strong);
 }
 
-.quick-add-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
+.wallet-chip.is-out {
+  color: var(--out);
 }
 
-.cash-pill-btn {
-  height: 36px;
-  padding: 0 12px;
-  font-size: 0.82rem;
-  border-radius: 9px;
+.card-split-line {
+  margin-top: 4px;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .cash-total-box {
@@ -2281,7 +2303,7 @@ a.btn {
     text-align: center;
   }
 
-  /* Compact 2x2 Summary Cards on phones */
+  /* Compact 2-tier Summary Cards: Balance (with Cash vs UPI split) on top, Received & Spent side-by-side */
   .summary-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
@@ -2294,25 +2316,17 @@ a.btn {
     gap: 4px;
   }
 
+  .summary-card:first-child {
+    grid-column: 1 / -1;
+    padding: 16px 18px;
+  }
+
+  .summary-card:first-child .summary-value {
+    font-size: 1.65rem;
+  }
+
   .summary-value {
     font-size: 1.25rem;
-  }
-
-  .quick-add-actions {
-    width: 100%;
-  }
-
-  .quick-add-actions .segmented {
-    flex: 1;
-  }
-
-  .cash-pill-btn {
-    width: 100%;
-    height: 40px;
-  }
-
-  .cash-set-btn {
-    height: 44px;
   }
 
   .summary-meta {
@@ -2607,7 +2621,9 @@ body.is-privacy-hidden .cat-limit-caption,
 body.is-privacy-hidden .cash-total-value,
 body.is-privacy-hidden .cash-line-val,
 body.is-privacy-hidden .hist-log-amt,
-body.is-privacy-hidden .activity-text {
+body.is-privacy-hidden .activity-text,
+body.is-privacy-hidden .wallet-chip,
+body.is-privacy-hidden .card-split-line {
   filter: blur(6px);
   user-select: none;
   transition: filter 0.16s ease;
