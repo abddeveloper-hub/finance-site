@@ -3067,16 +3067,23 @@ body.is-privacy-hidden .card-split-line {
 
 @media (max-width: 720px) {
   .mobile-bottom-nav {
-    padding-left: 10px;
-    padding-right: 10px;
-    gap: 4px;
+    padding-left: 8px;
+    padding-right: 8px;
+    gap: 2px;
+  }
+
+  .bottom-nav-item {
+    min-width: 0;
+    padding: 0 2px;
+    font-size: 0.69rem;
   }
 
   .bottom-nav-add {
-    min-width: 52px;
-    width: 52px;
+    min-width: 48px;
+    width: 48px;
     height: 44px;
     padding: 0;
+    flex-shrink: 0;
   }
 
   .plans-form-grid,

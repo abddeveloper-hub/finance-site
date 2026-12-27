@@ -716,6 +716,7 @@
     viewSummary: document.getElementById("viewSummary"),
     viewPlans: document.getElementById("viewPlans"),
     mobileNavPlans: document.getElementById("mobileNavPlans"),
+    mobileNavHistory: document.getElementById("mobileNavHistory"),
 
     periodControl: document.getElementById("periodControl"),
     prevPeriodBtn: document.getElementById("prevPeriodBtn"),
@@ -4054,8 +4055,9 @@
     el.openWalletModalBtn.addEventListener("click", openWalletModal);
     el.walletAdjustForm.addEventListener("submit", handleWalletAdjustSubmit);
 
-    // Footer History modal
+    // Footer & mobile bottom-bar History modal
     el.footerHistoryBtn.addEventListener("click", openHistoryModal);
+    el.mobileNavHistory.addEventListener("click", openHistoryModal);
     el.histTabEntriesBtn.addEventListener("click", () => setHistoryMode("entries"));
     el.histTabActivityBtn.addEventListener("click", () => setHistoryMode("activity"));
     el.histSearchInput.addEventListener("input", renderHistoryEntriesList);
