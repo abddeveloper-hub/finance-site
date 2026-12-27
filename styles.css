@@ -2605,7 +2605,9 @@ body.is-privacy-hidden .debt-totals-summary,
 body.is-privacy-hidden .recurring-banner-text,
 body.is-privacy-hidden .cat-limit-caption,
 body.is-privacy-hidden .cash-total-value,
-body.is-privacy-hidden .cash-line-val {
+body.is-privacy-hidden .cash-line-val,
+body.is-privacy-hidden .hist-log-amt,
+body.is-privacy-hidden .activity-text {
   filter: blur(6px);
   user-select: none;
   transition: filter 0.16s ease;
@@ -3099,6 +3101,154 @@ body.is-privacy-hidden .cash-line-val {
     height: 40px;
     font-size: 16px;
   }
+}
+
+/* ---------- Log History Modal ---------- */
+.history-modal-body {
+  gap: 12px;
+}
+
+.history-modal-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.history-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.history-scroll-list {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  max-height: 56vh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  background: #ffffff;
+}
+
+.hist-log-row {
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid #f1f3f5;
+  background: #ffffff;
+  padding: 11px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.hist-log-row:last-child {
+  border-bottom: 0;
+}
+
+.hist-log-row:hover {
+  background: var(--surface-hover);
+}
+
+.hist-log-left {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.hist-log-title {
+  font-size: 0.9rem;
+  font-weight: 560;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hist-log-meta {
+  font-size: 0.77rem;
+  color: var(--text-muted);
+}
+
+.hist-log-amt {
+  font-size: 0.9rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.hist-log-amt.is-in {
+  color: var(--in);
+}
+
+.hist-log-amt.is-out {
+  color: var(--out);
+}
+
+.activity-row {
+  padding: 10px 14px;
+  border-bottom: 1px solid #f1f3f5;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.activity-row:last-child {
+  border-bottom: 0;
+}
+
+.activity-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-top: 6px;
+  flex-shrink: 0;
+  background: var(--text-light);
+}
+
+.activity-dot.is-add {
+  background: var(--in-bright);
+}
+
+.activity-dot.is-delete {
+  background: var(--out-bright);
+}
+
+.activity-dot.is-edit {
+  background: #2563eb;
+}
+
+.activity-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.activity-text {
+  font-size: 0.87rem;
+  color: var(--text);
+}
+
+.activity-time {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+.history-empty-box {
+  padding: 26px 16px;
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--text-muted);
 }
 
 /* ---------- Cloud Sync (Firebase) ---------- */

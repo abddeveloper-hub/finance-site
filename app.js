@@ -364,6 +364,7 @@
       categoryLimits: {},
       goals: buildSampleGoals(),
       debts: [],
+      activityLog: [],
       customCategories: { expense: [], income: [] },
       settings: {
         currency: "INR",
@@ -555,6 +556,32 @@
     );
   }
 
+  function sanitizeActivityItem(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    const text = typeof raw.text === "string" ? raw.text.trim().slice(0, 140) : "";
+    if (!text) return null;
+    const kind = raw.kind === "add" || raw.kind === "edit" || raw.kind === "delete" ? raw.kind : "info";
+    return {
+      id: typeof raw.id === "string" && raw.id.trim() ? raw.id : generateId(),
+      kind,
+      text,
+      at: Number.isFinite(raw.at) ? raw.at : Date.now(),
+    };
+  }
+
+  function recordActivity(kind, text) {
+    if (!Array.isArray(state.activityLog)) state.activityLog = [];
+    state.activityLog.unshift({
+      id: generateId(),
+      kind,
+      text: String(text || "").slice(0, 140),
+      at: Date.now(),
+    });
+    if (state.activityLog.length > 200) {
+      state.activityLog.length = 200;
+    }
+  }
+
   function normalizeStateObject(parsed) {
     if (!parsed || typeof parsed !== "object") return createDefaultState();
 
@@ -573,6 +600,9 @@
       : [];
     const debts = Array.isArray(parsed.debts)
       ? parsed.debts.map(sanitizeDebt).filter(Boolean)
+      : [];
+    const activityLog = Array.isArray(parsed.activityLog)
+      ? parsed.activityLog.map(sanitizeActivityItem).filter(Boolean).slice(0, 200)
       : [];
     const customExp = Array.isArray(parsed.customCategories?.expense)
       ? parsed.customCategories.expense.filter((c) => typeof c === "string" && c.trim()).slice(0, 20)
@@ -597,6 +627,7 @@
       categoryLimits,
       goals,
       debts,
+      activityLog,
       customCategories: { expense: customExp, income: customInc },
       settings: {
         currency,
@@ -695,8 +726,19 @@
     openSettingsBtn: document.getElementById("openSettingsBtn"),
     footerSettingsBtn: document.getElementById("footerSettingsBtn"),
     footerExportBtn: document.getElementById("footerExportBtn"),
+    footerHistoryBtn: document.getElementById("footerHistoryBtn"),
     footerPrintBtn: document.getElementById("footerPrintBtn"),
     footerCloudBtn: document.getElementById("footerCloudBtn"),
+
+    historyModal: document.getElementById("historyModal"),
+    histTabEntriesBtn: document.getElementById("histTabEntriesBtn"),
+    histTabActivityBtn: document.getElementById("histTabActivityBtn"),
+    clearActivityLogBtn: document.getElementById("clearActivityLogBtn"),
+    histEntriesPanel: document.getElementById("histEntriesPanel"),
+    histActivityPanel: document.getElementById("histActivityPanel"),
+    histSearchInput: document.getElementById("histSearchInput"),
+    histEntriesList: document.getElementById("histEntriesList"),
+    histActivityList: document.getElementById("histActivityList"),
 
     cloudBadge: document.getElementById("cloudBadge"),
     cloudAuthForm: document.getElementById("cloudAuthForm"),
@@ -1229,6 +1271,7 @@
     };
     state.entries.push(newEntry);
     rec.lastCycleKey = getCurrentCycleKey(rec);
+    recordActivity("add", `Logged recurring ${rec.type === "income" ? "+" : "−"}${formatMoney(rec.amountCents)} · ${rec.note}`);
     saveState();
     ui.period = newEntry.date.slice(0, 7);
     renderAll();
@@ -1565,10 +1608,135 @@
     }
     const stats = computeCashInHand();
     state.settings.openingCashCents = targetCents - stats.receivedCents + stats.spentCents;
+    recordActivity("edit", `Updated Cash in hand to ${formatMoney(targetCents)}`);
     saveState();
     renderAll();
     closeModal(el.cashModal);
     showToast(`Cash in hand updated to ${formatMoney(targetCents)}`);
+  }
+
+  /* ---------------- Log History Modal ---------------- */
+  let histMode = "entries"; // "entries" | "activity"
+
+  function formatActivityTime(ms) {
+    const d = new Date(ms);
+    const today = getTodayStr();
+    const yesterday = getOffsetDateStr(-1);
+    const ds = toDateStr(d);
+    const timeStr = new Intl.DateTimeFormat("en-US", {
+      hour: "numeric",
+      minute: "2-digit",
+    }).format(d);
+    if (ds === today) return `Today, ${timeStr}`;
+    if (ds === yesterday) return `Yesterday, ${timeStr}`;
+    return `${formatShortDay(ds)}, ${timeStr}`;
+  }
+
+  function setHistoryMode(mode) {
+    histMode = mode;
+    const isEntries = mode === "entries";
+    el.histTabEntriesBtn.classList.toggle("is-active", isEntries);
+    el.histTabActivityBtn.classList.toggle("is-active", !isEntries);
+    el.histEntriesPanel.hidden = !isEntries;
+    el.histActivityPanel.hidden = isEntries;
+    el.clearActivityLogBtn.hidden = isEntries || !Array.isArray(state.activityLog) || state.activityLog.length === 0;
+    if (isEntries) renderHistoryEntriesList();
+    else renderHistoryActivityList();
+  }
+
+  function openHistoryModal() {
+    el.histSearchInput.value = "";
+    setHistoryMode(histMode);
+    el.historyModal.hidden = false;
+  }
+
+  function renderHistoryEntriesList() {
+    el.histEntriesList.textContent = "";
+    const q = el.histSearchInput.value.trim().toLowerCase();
+    const items = state.entries
+      .filter((e) => {
+        if (!q) return true;
+        const hay = `${e.date} ${e.note} ${e.category} ${e.method} ${e.type}`.toLowerCase();
+        return hay.includes(q);
+      })
+      .sort((a, b) => {
+        if (a.date !== b.date) return b.date.localeCompare(a.date);
+        return (b.createdAt || 0) - (a.createdAt || 0);
+      });
+
+    if (items.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "history-empty-box";
+      empty.textContent = q ? "No matching logs found." : "No logs yet.";
+      el.histEntriesList.appendChild(empty);
+      return;
+    }
+
+    for (const e of items) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "hist-log-row";
+      btn.addEventListener("click", () => {
+        closeModal(el.historyModal);
+        openEditModal(e.id);
+      });
+
+      const left = document.createElement("div");
+      left.className = "hist-log-left";
+      const title = document.createElement("div");
+      title.className = "hist-log-title";
+      title.textContent = e.note || e.category;
+      const meta = document.createElement("div");
+      meta.className = "hist-log-meta";
+      meta.textContent = `${e.date} · ${e.category} · ${e.method}`;
+      left.appendChild(title);
+      left.appendChild(meta);
+
+      const amt = document.createElement("span");
+      amt.className = `hist-log-amt ${e.type === "income" ? "is-in" : "is-out"}`;
+      amt.textContent =
+        e.type === "income"
+          ? formatMoney(e.amountCents, { showPlus: true })
+          : formatMoney(e.amountCents, { showMinus: true });
+
+      btn.appendChild(left);
+      btn.appendChild(amt);
+      el.histEntriesList.appendChild(btn);
+    }
+  }
+
+  function renderHistoryActivityList() {
+    el.histActivityList.textContent = "";
+    const list = Array.isArray(state.activityLog) ? state.activityLog : [];
+    el.clearActivityLogBtn.hidden = histMode !== "activity" || list.length === 0;
+
+    if (list.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "history-empty-box";
+      empty.textContent = "Changes you make (add, edit, delete) will appear here.";
+      el.histActivityList.appendChild(empty);
+      return;
+    }
+
+    for (const item of list) {
+      const row = document.createElement("div");
+      row.className = "activity-row";
+      const dot = document.createElement("span");
+      dot.className = `activity-dot is-${item.kind}`;
+      const main = document.createElement("div");
+      main.className = "activity-main";
+      const txt = document.createElement("div");
+      txt.className = "activity-text";
+      txt.textContent = item.text;
+      const tm = document.createElement("div");
+      tm.className = "activity-time";
+      tm.textContent = formatActivityTime(item.at);
+      main.appendChild(txt);
+      main.appendChild(tm);
+      row.appendChild(dot);
+      row.appendChild(main);
+      el.histActivityList.appendChild(row);
+    }
   }
 
   function renderDailyLog(periodEntries) {
@@ -3034,6 +3202,10 @@
     };
 
     state.entries.push(entry);
+    recordActivity(
+      "add",
+      `Added ${entry.type === "income" ? "+" : "−"}${formatMoney(entry.amountCents)} · ${entry.note || entry.category} (${entry.method})`
+    );
     saveState();
 
     // If user logs an entry for another month while viewing a specific month, jump there so they see it immediately
@@ -3121,10 +3293,18 @@
       isSample: false,
     };
 
+    recordActivity(
+      "edit",
+      `Edited ${entryMonthLabel(state.entries[idx])} → ${formatMoney(amountCents)} · ${state.entries[idx].note || state.entries[idx].category}`
+    );
     saveState();
     closeModal(el.editModal);
     renderAll();
     showToast("Changes saved");
+  }
+
+  function entryMonthLabel(entry) {
+    return entry && entry.date ? entry.date : "entry";
   }
 
   function deleteEntryWithUndo(id) {
@@ -3132,11 +3312,13 @@
     if (idx === -1) return;
     const removed = state.entries[idx];
     state.entries.splice(idx, 1);
+    recordActivity("delete", `Deleted ${formatMoney(removed.amountCents)} · ${removed.note || removed.category}`);
     saveState();
     renderAll();
 
     showToast(`Deleted ${formatMoney(removed.amountCents)}`, () => {
       state.entries.splice(Math.min(idx, state.entries.length), 0, removed);
+      recordActivity("add", `Restored ${formatMoney(removed.amountCents)} · ${removed.note || removed.category}`);
       saveState();
       renderAll();
       showToast("Entry restored");
@@ -3256,6 +3438,7 @@
     state.templates = state.templates.filter((t) => !t.isSample);
     state.goals = state.goals.filter((g) => !g.isSample);
     state.settings.sampleBannerDismissed = true;
+    recordActivity("delete", "Cleared sample entries");
     saveState();
     el.clearSamplesSettingsBtn.hidden = true;
     renderAll();
@@ -3353,6 +3536,9 @@
         }
         if (Array.isArray(source.debts)) {
           state.debts = source.debts.map(sanitizeDebt).filter(Boolean);
+        }
+        if (Array.isArray(source.activityLog)) {
+          state.activityLog = source.activityLog.map(sanitizeActivityItem).filter(Boolean).slice(0, 200);
         }
         if (source.customCategories && typeof source.customCategories === "object") {
           state.customCategories.expense = Array.isArray(source.customCategories.expense)
@@ -3758,6 +3944,7 @@
     el.confirmClearAllBtn.addEventListener("click", () => {
       state.entries = [];
       state.settings.sampleBannerDismissed = true;
+      recordActivity("delete", "Deleted all entries");
       saveState();
       el.confirmClearAllBox.hidden = true;
       el.clearSamplesSettingsBtn.hidden = true;
@@ -3796,7 +3983,19 @@
       window.scrollTo({ top: 0, behavior: "smooth" });
     });
 
-    [el.editModal, el.settingsModal, el.cashModal].forEach((backdrop) => {
+    // Footer History modal
+    el.footerHistoryBtn.addEventListener("click", openHistoryModal);
+    el.histTabEntriesBtn.addEventListener("click", () => setHistoryMode("entries"));
+    el.histTabActivityBtn.addEventListener("click", () => setHistoryMode("activity"));
+    el.histSearchInput.addEventListener("input", renderHistoryEntriesList);
+    el.clearActivityLogBtn.addEventListener("click", () => {
+      state.activityLog = [];
+      saveState();
+      renderHistoryActivityList();
+      showToast("Activity log cleared");
+    });
+
+    [el.editModal, el.settingsModal, el.cashModal, el.historyModal].forEach((backdrop) => {
       backdrop.addEventListener("click", (ev) => {
         if (ev.target === backdrop) closeModal(backdrop);
       });
@@ -3962,7 +4161,8 @@
     // Gentle keyboard shortcuts
     document.addEventListener("keydown", (ev) => {
       if (ev.key === "Escape") {
-        if (!el.cashModal.hidden) closeModal(el.cashModal);
+        if (!el.historyModal.hidden) closeModal(el.historyModal);
+        else if (!el.cashModal.hidden) closeModal(el.cashModal);
         else if (!el.editModal.hidden) closeModal(el.editModal);
         else if (!el.settingsModal.hidden) closeModal(el.settingsModal);
         else if (!el.periodPopover.hidden) togglePeriodPopover(false);
@@ -3971,7 +4171,7 @@
 
       const tag = document.activeElement?.tagName;
       const isTyping = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
-      const modalOpen = !el.editModal.hidden || !el.settingsModal.hidden || !el.cashModal.hidden;
+      const modalOpen = !el.editModal.hidden || !el.settingsModal.hidden || !el.cashModal.hidden || !el.historyModal.hidden;
       if (isTyping || modalOpen || ev.ctrlKey || ev.metaKey || ev.altKey) return;
 
       if (ev.key === "n" || ev.key === "N") {
