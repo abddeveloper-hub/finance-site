@@ -3004,6 +3004,60 @@ body.is-privacy-hidden .cat-limit-caption {
   }
 }
 
+/* ---------- Cloud Sync (Firebase) ---------- */
+.cloud-heading-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cloud-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: var(--radius-pill);
+  font-size: 0.72rem;
+  font-weight: 600;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.cloud-badge.is-synced {
+  background: var(--in-bg);
+  border-color: var(--in-border);
+  color: var(--in);
+}
+
+.cloud-badge.is-error {
+  background: var(--out-bg);
+  border-color: var(--out-border);
+  color: var(--out);
+}
+
+.cloud-auth-form,
+.cloud-signed-in {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cloud-user-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface-subtle);
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+  flex-wrap: wrap;
+}
+
 /* ---------- Offline Status Pill & Settings Panel ---------- */
 .offline-pill {
   display: inline-flex;

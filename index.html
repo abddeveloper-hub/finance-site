@@ -581,6 +581,8 @@
       <span class="footer-sep" aria-hidden="true">·</span>
       <button type="button" class="footer-link" id="footerSettingsBtn">Backup &amp; settings</button>
       <span class="footer-sep" aria-hidden="true">·</span>
+      <button type="button" class="footer-link cloud-footer-btn" id="footerCloudBtn">Cloud: Off</button>
+      <span class="footer-sep" aria-hidden="true">·</span>
       <a href="./privacy.html" class="footer-link">Privacy</a>
     </footer>
   </div>
@@ -738,6 +740,46 @@
           <div class="custom-cats-list" id="customCatsList"></div>
         </section>
 
+        <!-- Account & Cloud Sync (Firebase) -->
+        <section class="settings-section" id="cloudSyncSection">
+          <div class="cloud-heading-row">
+            <h3 class="settings-heading">Account &amp; cloud sync</h3>
+            <span class="cloud-badge" id="cloudBadge">Local only</span>
+          </div>
+          <p class="settings-helper">Optional: sign in to sync entries automatically between your phone and laptop using Firebase. Works offline either way.</p>
+
+          <form id="cloudAuthForm" class="cloud-auth-form" novalidate>
+            <div class="field-row-2">
+              <div class="field">
+                <label class="field-label" for="cloudEmail">Email</label>
+                <input id="cloudEmail" type="email" autocomplete="email" class="input" placeholder="you@example.com" />
+              </div>
+              <div class="field">
+                <label class="field-label" for="cloudPassword">Password</label>
+                <input id="cloudPassword" type="password" autocomplete="current-password" minlength="6" class="input" placeholder="Min. 6 characters" />
+              </div>
+            </div>
+            <div class="backup-actions">
+              <button type="submit" class="btn btn-primary btn-sm" id="cloudSignInBtn">Sign in</button>
+              <button type="button" class="btn btn-subtle btn-sm" id="cloudSignUpBtn">Create account</button>
+              <button type="button" class="btn btn-link btn-sm" id="cloudResetBtn">Forgot password?</button>
+            </div>
+          </form>
+
+          <div id="cloudSignedInBox" class="cloud-signed-in" hidden>
+            <div class="cloud-user-line">
+              <span>Signed in as <strong id="cloudUserEmail"></strong></span>
+              <button type="button" class="btn btn-link btn-sm" id="cloudSignOutBtn">Sign out</button>
+            </div>
+            <div class="backup-actions">
+              <button type="button" class="btn btn-primary btn-sm" id="cloudUploadBtn">Sync / upload device</button>
+              <button type="button" class="btn btn-subtle btn-sm" id="cloudPullBtn">Load from cloud</button>
+            </div>
+          </div>
+
+          <p class="settings-status" id="cloudStatusText" role="status" hidden></p>
+        </section>
+
         <!-- Offline Access -->
         <section class="settings-section">
           <h3 class="settings-heading">Offline access</h3>
@@ -802,5 +844,6 @@
   </div>
 
   <script src="app.js"></script>
+  <script type="module" src="firebase-sync.js"></script>
 </body>
 </html>

@@ -2,6 +2,7 @@
   "use strict";
 
   const STORAGE_KEY = "daybook_finance_v1";
+  const UPDATED_AT_KEY = "daybook_updated_at_v1";
 
   const CURRENCIES = {
     INR: { symbol: "₹", locale: "en-IN", wide: false },
@@ -617,14 +618,30 @@
     }
   }
 
-  function saveState(skipIdb = false) {
+  let localUpdatedAt = (() => {
+    try {
+      const n = Number(localStorage.getItem(UPDATED_AT_KEY));
+      return Number.isFinite(n) && n > 0 ? n : Date.now();
+    } catch {
+      return Date.now();
+    }
+  })();
+
+  function saveState(skipIdb = false, fromCloud = false) {
+    if (!fromCloud) {
+      localUpdatedAt = Date.now();
+    }
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      localStorage.setItem(UPDATED_AT_KEY, String(localUpdatedAt));
     } catch {
       showToast("Could not save to browser storage. Please export a backup.");
     }
     if (!skipIdb) {
       writeIdbSnapshot(state);
+    }
+    if (!fromCloud && window.DaybookCloud && typeof window.DaybookCloud.schedulePush === "function") {
+      window.DaybookCloud.schedulePush(state, localUpdatedAt);
     }
   }
 
@@ -674,6 +691,21 @@
     footerSettingsBtn: document.getElementById("footerSettingsBtn"),
     footerExportBtn: document.getElementById("footerExportBtn"),
     footerPrintBtn: document.getElementById("footerPrintBtn"),
+    footerCloudBtn: document.getElementById("footerCloudBtn"),
+
+    cloudBadge: document.getElementById("cloudBadge"),
+    cloudAuthForm: document.getElementById("cloudAuthForm"),
+    cloudEmail: document.getElementById("cloudEmail"),
+    cloudPassword: document.getElementById("cloudPassword"),
+    cloudSignInBtn: document.getElementById("cloudSignInBtn"),
+    cloudSignUpBtn: document.getElementById("cloudSignUpBtn"),
+    cloudResetBtn: document.getElementById("cloudResetBtn"),
+    cloudSignedInBox: document.getElementById("cloudSignedInBox"),
+    cloudUserEmail: document.getElementById("cloudUserEmail"),
+    cloudSignOutBtn: document.getElementById("cloudSignOutBtn"),
+    cloudUploadBtn: document.getElementById("cloudUploadBtn"),
+    cloudPullBtn: document.getElementById("cloudPullBtn"),
+    cloudStatusText: document.getElementById("cloudStatusText"),
 
     offlineStatusPill: document.getElementById("offlineStatusPill"),
     offlineStatusText: document.getElementById("offlineStatusText"),
@@ -3675,6 +3707,101 @@
       }
     });
 
+    // Cloud sync UI controls (Firebase)
+    el.footerCloudBtn.addEventListener("click", openSettingsModal);
+
+    const setCloudStatusText = (msg, isError = false) => {
+      if (!msg) {
+        el.cloudStatusText.hidden = true;
+        return;
+      }
+      el.cloudStatusText.textContent = msg;
+      el.cloudStatusText.classList.toggle("is-error", isError);
+      el.cloudStatusText.hidden = false;
+    };
+
+    const getCloudCreds = () => {
+      const email = el.cloudEmail.value.trim();
+      const password = el.cloudPassword.value;
+      if (!email) {
+        setCloudStatusText("Please enter your email address.", true);
+        el.cloudEmail.focus();
+        return null;
+      }
+      if (!password || password.length < 6) {
+        setCloudStatusText("Password must be at least 6 characters.", true);
+        el.cloudPassword.focus();
+        return null;
+      }
+      return { email, password };
+    };
+
+    el.cloudAuthForm.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      if (!window.DaybookCloud) {
+        setCloudStatusText("Cloud sync is unavailable right now. Use offline mode.", true);
+        return;
+      }
+      const creds = getCloudCreds();
+      if (!creds) return;
+      el.cloudSignInBtn.disabled = true;
+      setCloudStatusText("Signing in…");
+      const res = await window.DaybookCloud.signIn(creds.email, creds.password);
+      el.cloudSignInBtn.disabled = false;
+      if (res.ok) {
+        el.cloudPassword.value = "";
+      } else {
+        setCloudStatusText(res.error, true);
+      }
+    });
+
+    el.cloudSignUpBtn.addEventListener("click", async () => {
+      if (!window.DaybookCloud) {
+        setCloudStatusText("Cloud sync is unavailable right now. Use offline mode.", true);
+        return;
+      }
+      const creds = getCloudCreds();
+      if (!creds) return;
+      el.cloudSignUpBtn.disabled = true;
+      setCloudStatusText("Creating account…");
+      const res = await window.DaybookCloud.signUp(creds.email, creds.password);
+      el.cloudSignUpBtn.disabled = false;
+      if (res.ok) {
+        el.cloudPassword.value = "";
+        showToast("Account created — cloud sync enabled");
+      } else {
+        setCloudStatusText(res.error, true);
+      }
+    });
+
+    el.cloudResetBtn.addEventListener("click", async () => {
+      const email = el.cloudEmail.value.trim();
+      if (!email) {
+        setCloudStatusText("Type your email first, then tap Forgot password.", true);
+        el.cloudEmail.focus();
+        return;
+      }
+      if (!window.DaybookCloud) return;
+      const res = await window.DaybookCloud.resetPassword(email);
+      setCloudStatusText(res.ok ? res.message : res.error, !res.ok);
+    });
+
+    el.cloudSignOutBtn.addEventListener("click", async () => {
+      if (!window.DaybookCloud) return;
+      await window.DaybookCloud.signOut();
+      showToast("Signed out — local entries remain on this device");
+    });
+
+    el.cloudUploadBtn.addEventListener("click", async () => {
+      if (!window.DaybookCloud) return;
+      await window.DaybookCloud.syncNow();
+    });
+
+    el.cloudPullBtn.addEventListener("click", async () => {
+      if (!window.DaybookCloud) return;
+      await window.DaybookCloud.pullCloud();
+    });
+
     // Offline status & cache refresh
     el.refreshCacheBtn.addEventListener("click", () => {
       if (typeof navigator !== "undefined" && navigator.serviceWorker && navigator.serviceWorker.controller) {
@@ -3932,6 +4059,59 @@
         saveState(true);
       });
   }
+
+  /* ---------------- Bridge for Optional Firebase Cloud Sync ---------------- */
+  window.DaybookBridge = {
+    getStateSnapshot() {
+      return { state, updatedAt: localUpdatedAt };
+    },
+    applyRemoteState(remoteState, remoteUpdatedAt) {
+      state = normalizeStateObject(remoteState);
+      if (Number.isFinite(remoteUpdatedAt) && remoteUpdatedAt > 0) {
+        localUpdatedAt = remoteUpdatedAt;
+      }
+      saveState(false, true);
+      renderAll();
+    },
+    setCloudUser(user) {
+      const signedIn = Boolean(user);
+      el.cloudAuthForm.hidden = signedIn;
+      el.cloudSignedInBox.hidden = !signedIn;
+      if (signedIn) {
+        el.cloudUserEmail.textContent = user.email || "Account";
+      } else {
+        el.cloudBadge.textContent = "Local only";
+        el.cloudBadge.className = "cloud-badge";
+        el.footerCloudBtn.textContent = "Cloud: Off";
+      }
+    },
+    notifyCloudStatus(statusKey, message, isError = false) {
+      if (message) {
+        el.cloudStatusText.textContent = message;
+        el.cloudStatusText.classList.toggle("is-error", Boolean(isError));
+        el.cloudStatusText.hidden = false;
+      }
+      el.cloudBadge.classList.remove("is-synced", "is-error");
+      if (statusKey === "synced") {
+        el.cloudBadge.textContent = "Synced";
+        el.cloudBadge.classList.add("is-synced");
+        el.footerCloudBtn.textContent = "Cloud: Synced";
+      } else if (statusKey === "syncing" || statusKey === "connecting") {
+        el.cloudBadge.textContent = "Syncing…";
+        el.footerCloudBtn.textContent = "Cloud: Syncing…";
+      } else if (statusKey === "error") {
+        el.cloudBadge.textContent = "Sync issue";
+        el.cloudBadge.classList.add("is-error");
+        el.footerCloudBtn.textContent = "Cloud: Issue";
+      } else if (statusKey === "offline") {
+        el.cloudBadge.textContent = "Offline";
+        el.footerCloudBtn.textContent = "Cloud: Offline";
+      } else {
+        el.cloudBadge.textContent = "Local only";
+        el.footerCloudBtn.textContent = "Cloud: Off";
+      }
+    },
+  };
 
   function init() {
     el.entryDate.value = getTodayStr();
