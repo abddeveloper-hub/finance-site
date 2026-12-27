@@ -89,6 +89,18 @@
       </div>
 
       <!-- Friendly dismissible sample notice -->
+      <div class="sample-banner install-banner" id="installBanner" hidden>
+        <p class="sample-banner-text">
+          Install Daybook on your home screen for full-screen offline use.
+        </p>
+        <div class="sample-banner-actions">
+          <button type="button" class="btn btn-primary btn-sm" id="installBannerBtn">Install app</button>
+          <button type="button" class="icon-btn" id="dismissInstallBannerBtn" aria-label="Dismiss install prompt" title="Dismiss">
+            <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l8 8M14 6l-8 8" /></svg>
+          </button>
+        </div>
+      </div>
+
       <div class="sample-banner" id="sampleBanner" hidden>
         <p class="sample-banner-text">
           Showing a few sample entries so you can see how Daybook works.
@@ -568,6 +580,8 @@
       <button type="button" class="footer-link" id="footerExportBtn">Export CSV</button>
       <span class="footer-sep" aria-hidden="true">·</span>
       <button type="button" class="footer-link" id="footerSettingsBtn">Backup &amp; settings</button>
+      <span class="footer-sep" aria-hidden="true">·</span>
+      <a href="./privacy.html" class="footer-link">Privacy</a>
     </footer>
   </div>
 
@@ -743,7 +757,9 @@
             </div>
           </div>
           <div class="backup-actions">
+            <button type="button" class="btn btn-primary btn-sm" id="installAppBtn" hidden>Install Daybook app</button>
             <button type="button" class="btn btn-subtle btn-sm" id="refreshCacheBtn">Refresh offline cache</button>
+            <a href="./privacy.html" class="btn btn-subtle btn-sm">Privacy policy</a>
           </div>
         </section>
 

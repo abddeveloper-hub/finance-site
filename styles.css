@@ -2078,7 +2078,33 @@ a:focus-visible,
 html,
 body {
   overflow-x: clip;
+  overscroll-behavior-y: contain;
   -webkit-tap-highlight-color: transparent;
+}
+
+button,
+.nav-tab,
+.bottom-nav-item,
+.bottom-nav-add,
+.seg-btn {
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+a.footer-link {
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 2px;
+}
+
+a.btn {
+  text-decoration: none;
+}
+
+.install-banner {
+  background: #ffffff;
+  border-color: var(--border-strong);
 }
 
 @keyframes sheetSlideUp {

@@ -681,6 +681,10 @@
     offlineCacheState: document.getElementById("offlineCacheState"),
     offlinePersistState: document.getElementById("offlinePersistState"),
     refreshCacheBtn: document.getElementById("refreshCacheBtn"),
+    installAppBtn: document.getElementById("installAppBtn"),
+    installBanner: document.getElementById("installBanner"),
+    installBannerBtn: document.getElementById("installBannerBtn"),
+    dismissInstallBannerBtn: document.getElementById("dismissInstallBannerBtn"),
 
     printReportPeriod: document.getElementById("printReportPeriod"),
     printReportDate: document.getElementById("printReportDate"),
@@ -3277,10 +3281,11 @@
   }
 
   /* ---------------- Toast ---------------- */
-  function showToast(message, undoFn = null) {
+  function showToast(message, undoFn = null, actionLabel = "Undo") {
     if (ui.toastTimer) clearTimeout(ui.toastTimer);
     el.toastMessage.textContent = message;
     ui.undoAction = undoFn;
+    el.toastUndoBtn.textContent = actionLabel;
     el.toastUndoBtn.hidden = !undoFn;
     el.toast.hidden = false;
 
@@ -3693,6 +3698,34 @@
       });
     }
 
+    // PWA install prompt & Android launcher shortcuts
+    el.installBannerBtn.addEventListener("click", triggerInstallPrompt);
+    el.installAppBtn.addEventListener("click", triggerInstallPrompt);
+    el.dismissInstallBannerBtn.addEventListener("click", () => {
+      installBannerDismissed = true;
+      el.installBanner.hidden = true;
+    });
+
+    if (typeof window.addEventListener === "function") {
+      window.addEventListener("beforeinstallprompt", (ev) => {
+        ev.preventDefault();
+        deferredInstallPrompt = ev;
+        el.installAppBtn.hidden = false;
+        if (!installBannerDismissed) {
+          el.installBanner.hidden = false;
+        }
+      });
+
+      window.addEventListener("appinstalled", () => {
+        deferredInstallPrompt = null;
+        el.installAppBtn.hidden = true;
+        el.installBanner.hidden = true;
+        showToast("Daybook installed");
+      });
+
+      window.addEventListener("hashchange", applyHashRoute);
+    }
+
     // Gentle keyboard shortcuts
     document.addEventListener("keydown", (ev) => {
       if (ev.key === "Escape") {
@@ -3781,6 +3814,22 @@
     offlineCacheMode = navigator.serviceWorker.controller ? "active" : "installing";
     updateOfflineStatusUI();
 
+    let waitingWorker = null;
+    let refreshing = false;
+
+    const showUpdateToast = (worker) => {
+      waitingWorker = worker;
+      showToast(
+        "App update ready",
+        () => {
+          if (waitingWorker) {
+            waitingWorker.postMessage({ type: "SKIP_WAITING" });
+          }
+        },
+        "Update"
+      );
+    };
+
     navigator.serviceWorker
       .register("./sw.js")
       .then((reg) => {
@@ -3788,11 +3837,16 @@
           offlineCacheMode = "active";
           updateOfflineStatusUI();
         }
+        if (reg.waiting && navigator.serviceWorker.controller) {
+          showUpdateToast(reg.waiting);
+        }
         reg.addEventListener("updatefound", () => {
           const worker = reg.installing;
           if (!worker) return;
           worker.addEventListener("statechange", () => {
-            if (worker.state === "activated") {
+            if (worker.state === "installed" && navigator.serviceWorker.controller) {
+              showUpdateToast(worker);
+            } else if (worker.state === "activated") {
               offlineCacheMode = "active";
               updateOfflineStatusUI();
             }
@@ -3807,7 +3861,47 @@
     navigator.serviceWorker.addEventListener("controllerchange", () => {
       offlineCacheMode = "active";
       updateOfflineStatusUI();
+      if (waitingWorker && !refreshing) {
+        refreshing = true;
+        window.location.reload();
+      }
     });
+  }
+
+  /* ---------------- Install Prompt & Hash Shortcuts ---------------- */
+  let deferredInstallPrompt = null;
+  let installBannerDismissed = false;
+
+  function triggerInstallPrompt() {
+    if (!deferredInstallPrompt) return;
+    deferredInstallPrompt.prompt();
+    deferredInstallPrompt.userChoice
+      .then((choice) => {
+        if (choice && choice.outcome === "accepted") {
+          el.installBanner.hidden = true;
+          el.installAppBtn.hidden = true;
+        }
+        deferredInstallPrompt = null;
+      })
+      .catch(() => {});
+  }
+
+  function applyHashRoute() {
+    const hash = (window.location && window.location.hash ? window.location.hash : "").toLowerCase();
+    if (hash === "#summary") {
+      ui.view = "summary";
+      renderAll();
+    } else if (hash === "#plans") {
+      ui.view = "plans";
+      renderAll();
+    } else if (hash === "#add") {
+      ui.view = "log";
+      renderAll();
+      setTimeout(() => focusQuickAdd(), 120);
+    } else if (hash === "#log") {
+      ui.view = "log";
+      renderAll();
+    }
   }
 
   function recoverFromIdbIfNeeded() {
@@ -3847,6 +3941,7 @@
     setQuickType("expense");
     bindEvents();
     renderAll();
+    applyHashRoute();
     updateOfflineStatusUI();
     recoverFromIdbIfNeeded();
     requestPersistentStorage();

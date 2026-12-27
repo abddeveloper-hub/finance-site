@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#ffffff" />
+  <title>Offline — Daybook</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      min-height: 100vh;
+      background: #ffffff;
+      color: #111827;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+    }
+    .card {
+      max-width: 360px;
+      width: 100%;
+      border: 1px solid #e6e8ec;
+      border-radius: 16px;
+      padding: 28px 24px;
+      text-align: center;
+    }
+    h1 { margin: 12px 0 8px; font-size: 1.25rem; }
+    p { margin: 0 0 20px; color: #6b7280; font-size: 0.92rem; line-height: 1.5; }
+    a {
+      display: inline-block;
+      background: #111827;
+      color: #ffffff;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.9rem;
+      padding: 11px 22px;
+      border-radius: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="#111827" stroke-width="1.8" stroke-linecap="round">
+      <path d="M5 7h14M5 12h10M5 17h6" />
+      <circle cx="17.5" cy="17" r="2" fill="#059669" stroke="none" />
+    </svg>
+    <h1>You're offline</h1>
+    <p>Daybook works offline with your saved entries. Tap below to return to your daily log.</p>
+    <a href="./index.html">Open Daybook</a>
+  </div>
+</body>
+</html>
