@@ -306,8 +306,8 @@ button {
 /* ---------- Summary Cards ---------- */
 .summary-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
   margin-bottom: 22px;
 }
 
@@ -361,6 +361,101 @@ button {
 
 .summary-value.is-out {
   color: var(--out);
+}
+
+.summary-card-btn {
+  text-align: left;
+  width: 100%;
+  font: inherit;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.summary-card-btn:hover {
+  background: var(--surface-hover);
+  border-color: var(--border-strong);
+}
+
+.quick-add-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.cash-pill-btn {
+  height: 36px;
+  padding: 0 12px;
+  font-size: 0.82rem;
+  border-radius: 9px;
+}
+
+.cash-total-box {
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.cash-total-label {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.cash-total-value {
+  font-size: 1.65rem;
+  font-weight: 700;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.cash-breakdown {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 2px 2px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.cash-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: 0.87rem;
+  color: var(--text-secondary);
+}
+
+.cash-line-val {
+  font-weight: 600;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.cash-line-val.is-in {
+  color: var(--in);
+}
+
+.cash-line-val.is-out {
+  color: var(--out);
+}
+
+.cash-adjust-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cash-adjust-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cash-set-btn {
+  height: 40px;
 }
 
 .summary-meta {
@@ -2186,7 +2281,7 @@ a.btn {
     text-align: center;
   }
 
-  /* Compact 2-tier Summary Cards: Balance on top, Received & Spent side-by-side */
+  /* Compact 2x2 Summary Cards on phones */
   .summary-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
@@ -2199,25 +2294,25 @@ a.btn {
     gap: 4px;
   }
 
-  .summary-card:first-child {
-    grid-column: 1 / -1;
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    padding: 16px 18px;
+  .summary-value {
+    font-size: 1.25rem;
   }
 
-  .summary-card:first-child .summary-label {
+  .quick-add-actions {
     width: 100%;
   }
 
-  .summary-card:first-child .summary-value {
-    font-size: 1.7rem;
+  .quick-add-actions .segmented {
+    flex: 1;
   }
 
-  .summary-value {
-    font-size: 1.25rem;
+  .cash-pill-btn {
+    width: 100%;
+    height: 40px;
+  }
+
+  .cash-set-btn {
+    height: 44px;
   }
 
   .summary-meta {
@@ -2508,7 +2603,9 @@ body.is-privacy-hidden .plan-amount,
 body.is-privacy-hidden .goal-amounts,
 body.is-privacy-hidden .debt-totals-summary,
 body.is-privacy-hidden .recurring-banner-text,
-body.is-privacy-hidden .cat-limit-caption {
+body.is-privacy-hidden .cat-limit-caption,
+body.is-privacy-hidden .cash-total-value,
+body.is-privacy-hidden .cash-line-val {
   filter: blur(6px);
   user-select: none;
   transition: filter 0.16s ease;

@@ -368,6 +368,7 @@
       settings: {
         currency: "INR",
         monthlyLimitCents: null,
+        openingCashCents: 0,
         sampleBannerDismissed: false,
         hideAmounts: false,
       },
@@ -585,6 +586,9 @@
       Number.isFinite(parsed.settings?.monthlyLimitCents) && parsed.settings.monthlyLimitCents > 0
         ? Math.round(parsed.settings.monthlyLimitCents)
         : null;
+    const openingCashCents = Number.isFinite(parsed.settings?.openingCashCents)
+      ? Math.round(parsed.settings.openingCashCents)
+      : 0;
 
     return {
       entries,
@@ -597,6 +601,7 @@
       settings: {
         currency,
         monthlyLimitCents,
+        openingCashCents,
         sampleBannerDismissed: Boolean(parsed.settings?.sampleBannerDismissed),
         hideAmounts: Boolean(parsed.settings?.hideAmounts),
       },
@@ -771,6 +776,21 @@
     receivedMeta: document.getElementById("receivedMeta"),
     spentValue: document.getElementById("spentValue"),
     spentMeta: document.getElementById("spentMeta"),
+    cashInHandCardBtn: document.getElementById("cashInHandCardBtn"),
+    cashInHandValue: document.getElementById("cashInHandValue"),
+    cashInHandMeta: document.getElementById("cashInHandMeta"),
+    quickCashInHandBtn: document.getElementById("quickCashInHandBtn"),
+    cashModal: document.getElementById("cashModal"),
+    cashModalTotal: document.getElementById("cashModalTotal"),
+    cashOpeningVal: document.getElementById("cashOpeningVal"),
+    cashReceivedVal: document.getElementById("cashReceivedVal"),
+    cashSpentVal: document.getElementById("cashSpentVal"),
+    cashCurrencyPrefix: document.getElementById("cashCurrencyPrefix"),
+    cashAdjustForm: document.getElementById("cashAdjustForm"),
+    cashActualInput: document.getElementById("cashActualInput"),
+    cashAdjustError: document.getElementById("cashAdjustError"),
+    addCashEntryBtn: document.getElementById("addCashEntryBtn"),
+    viewCashEntriesBtn: document.getElementById("viewCashEntriesBtn"),
     budgetWrap: document.getElementById("budgetWrap"),
     budgetProgress: document.getElementById("budgetProgress"),
     budgetFill: document.getElementById("budgetFill"),
@@ -1399,8 +1419,10 @@
     const meta = CURRENCIES[curCode];
     el.quickCurrencyPrefix.textContent = meta.symbol;
     el.editCurrencyPrefix.textContent = meta.symbol;
+    el.cashCurrencyPrefix.textContent = meta.symbol;
     el.entryAmount.classList.toggle("has-wide-prefix", meta.wide);
     el.editAmount.classList.toggle("has-wide-prefix", meta.wide);
+    el.cashActualInput.classList.toggle("has-wide-prefix", meta.wide);
   }
 
   function renderSampleBanner() {
@@ -1470,6 +1492,13 @@
     el.spentValue.textContent = formatMoney(expenseCents);
     el.spentMeta.textContent = `${expenseCount} ${expenseCount === 1 ? "entry" : "entries"}`;
 
+    // Live Cash in hand (across all time: starting cash + cash received - cash spent)
+    const cashStats = computeCashInHand();
+    el.cashInHandValue.textContent = formatMoney(cashStats.currentCents);
+    el.cashInHandValue.classList.toggle("is-out", cashStats.currentCents < 0);
+    el.cashInHandMeta.textContent =
+      cashStats.currentCents < 0 ? "Tap to update wallet" : "Tap to set / view";
+
     // Optional spending limit bar (monthly view only)
     const limit = state.settings.monthlyLimitCents;
     if (limit && limit > 0 && ui.period !== "all") {
@@ -1488,6 +1517,58 @@
     } else {
       el.budgetWrap.hidden = true;
     }
+  }
+
+  function computeCashInHand() {
+    const openingCents = Number.isFinite(state.settings.openingCashCents)
+      ? state.settings.openingCashCents
+      : 0;
+    let receivedCents = 0;
+    let spentCents = 0;
+    for (const e of state.entries) {
+      if (e.method === "Cash") {
+        if (e.type === "income") receivedCents += e.amountCents;
+        else spentCents += e.amountCents;
+      }
+    }
+    return {
+      openingCents,
+      receivedCents,
+      spentCents,
+      currentCents: openingCents + receivedCents - spentCents,
+    };
+  }
+
+  function openCashModal() {
+    const stats = computeCashInHand();
+    el.cashModalTotal.textContent = formatMoney(stats.currentCents);
+    el.cashModalTotal.classList.toggle("is-out", stats.currentCents < 0);
+    el.cashOpeningVal.textContent = formatMoney(stats.openingCents);
+    el.cashReceivedVal.textContent = formatMoney(stats.receivedCents, { showPlus: stats.receivedCents > 0 });
+    el.cashSpentVal.textContent = formatMoney(stats.spentCents, { showMinus: stats.spentCents > 0 });
+    el.cashActualInput.value = stats.currentCents >= 0 ? centsToInput(stats.currentCents) : "";
+    el.cashAdjustError.hidden = true;
+    el.cashModal.hidden = false;
+    setTimeout(() => el.cashActualInput.focus(), 40);
+  }
+
+  function handleCashAdjustSubmit(ev) {
+    ev.preventDefault();
+    el.cashAdjustError.hidden = true;
+    const raw = el.cashActualInput.value.replace(/,/g, "").trim();
+    const targetCents = /^0+(\.0{1,2})?$/.test(raw) ? 0 : parseAmountToCents(raw);
+    if (targetCents === null) {
+      el.cashAdjustError.textContent = "Enter 0 or a valid positive cash amount.";
+      el.cashAdjustError.hidden = false;
+      el.cashActualInput.focus();
+      return;
+    }
+    const stats = computeCashInHand();
+    state.settings.openingCashCents = targetCents - stats.receivedCents + stats.spentCents;
+    saveState();
+    renderAll();
+    closeModal(el.cashModal);
+    showToast(`Cash in hand updated to ${formatMoney(targetCents)}`);
   }
 
   function renderDailyLog(periodEntries) {
@@ -3290,6 +3371,9 @@
           } else {
             state.settings.monthlyLimitCents = null;
           }
+          if (Number.isFinite(source.settings.openingCashCents)) {
+            state.settings.openingCashCents = Math.round(source.settings.openingCashCents);
+          }
           state.settings.sampleBannerDismissed = Boolean(source.settings.sampleBannerDismissed);
           state.settings.hideAmounts = Boolean(source.settings.hideAmounts);
         }
@@ -3690,7 +3774,29 @@
       });
     });
 
-    [el.editModal, el.settingsModal].forEach((backdrop) => {
+    // Cash in hand card, button & modal
+    el.cashInHandCardBtn.addEventListener("click", openCashModal);
+    el.quickCashInHandBtn.addEventListener("click", openCashModal);
+    el.cashAdjustForm.addEventListener("submit", handleCashAdjustSubmit);
+    el.addCashEntryBtn.addEventListener("click", () => {
+      closeModal(el.cashModal);
+      el.entryMethod.value = "Cash";
+      focusQuickAdd();
+    });
+    el.viewCashEntriesBtn.addEventListener("click", () => {
+      closeModal(el.cashModal);
+      ui.view = "log";
+      ui.period = "all";
+      ui.filterType = "all";
+      ui.filterCategory = "all";
+      ui.searchQuery = "Cash";
+      el.searchInput.value = "Cash";
+      syncFilterTypeButtons();
+      renderAll();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+
+    [el.editModal, el.settingsModal, el.cashModal].forEach((backdrop) => {
       backdrop.addEventListener("click", (ev) => {
         if (ev.target === backdrop) closeModal(backdrop);
       });
@@ -3856,7 +3962,8 @@
     // Gentle keyboard shortcuts
     document.addEventListener("keydown", (ev) => {
       if (ev.key === "Escape") {
-        if (!el.editModal.hidden) closeModal(el.editModal);
+        if (!el.cashModal.hidden) closeModal(el.cashModal);
+        else if (!el.editModal.hidden) closeModal(el.editModal);
         else if (!el.settingsModal.hidden) closeModal(el.settingsModal);
         else if (!el.periodPopover.hidden) togglePeriodPopover(false);
         return;
@@ -3864,7 +3971,7 @@
 
       const tag = document.activeElement?.tagName;
       const isTyping = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
-      const modalOpen = !el.editModal.hidden || !el.settingsModal.hidden;
+      const modalOpen = !el.editModal.hidden || !el.settingsModal.hidden || !el.cashModal.hidden;
       if (isTyping || modalOpen || ev.ctrlKey || ev.metaKey || ev.altKey) return;
 
       if (ev.key === "n" || ev.key === "N") {
