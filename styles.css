@@ -4300,3 +4300,225 @@ body.is-privacy-hidden .bot-sensitive {
     justify-content: center;
   }
 }
+
+/* ---------- Bot Peek-In, Expressive Eyes & Mobile-Safe Motions ---------- */
+@keyframes botBreathe {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+
+@keyframes botHappyHop {
+  0% { transform: translateY(0) scale(1); }
+  25% { transform: translateY(-9px) rotate(-6deg) scale(1.06); }
+  55% { transform: translateY(0) rotate(4deg) scale(0.98); }
+  80% { transform: translateY(-4px) rotate(-2deg) scale(1.02); }
+  100% { transform: translateY(0) rotate(0) scale(1); }
+}
+
+@keyframes botAvatarNod {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  40% { transform: translateY(-3px) rotate(-5deg); }
+  70% { transform: translateY(0) rotate(3deg); }
+}
+
+.toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-subtle);
+  cursor: pointer;
+  margin-top: 4px;
+}
+
+.toggle-title {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.toggle-sub {
+  display: block;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.toggle-checkbox {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.bot-eyes-group {
+  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.bot-smile {
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.bot-smile.is-visible,
+.bot-fab.is-peeking .bot-smile,
+.bot-fab.is-happy .bot-smile,
+.bot-fab:hover .bot-smile {
+  opacity: 1;
+}
+
+.bot-fab {
+  transition: transform 0.36s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.bot-fab.is-idle-breathe {
+  animation: botBreathe 4.4s ease-in-out infinite;
+}
+
+.bot-fab.is-peeking {
+  animation: none;
+  transform: translate(-8px, -4px) rotate(-6deg);
+  border-color: var(--accent);
+  box-shadow: 0 16px 34px rgba(17, 24, 39, 0.16), 0 3px 8px rgba(17, 24, 39, 0.06);
+}
+
+.bot-fab.is-peeking .bot-eyes-group {
+  transform: translate(-2.2px, -0.8px);
+}
+
+.bot-fab.is-happy {
+  animation: botHappyHop 0.62s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.bot-header-avatar.is-nodding {
+  animation: botAvatarNod 0.45s ease;
+}
+
+/* Peek-in speech bubble (pointer-events off while tucked away so taps always pass through) */
+.bot-peek-wrap {
+  position: fixed;
+  right: 22px;
+  bottom: 84px;
+  z-index: 43;
+  max-width: min(290px, calc(100vw - 28px));
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(26px, 10px) scale(0.92);
+  transform-origin: bottom right;
+  transition: opacity 0.28s ease, transform 0.38s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.bot-peek-wrap.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate(0, 0) scale(1);
+}
+
+.bot-peek-bubble {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #ffffff;
+  border: 1px solid var(--border-strong);
+  border-radius: 16px 16px 6px 16px;
+  padding: 6px 8px 6px 12px;
+  box-shadow: 0 12px 28px rgba(17, 24, 39, 0.13), 0 2px 6px rgba(17, 24, 39, 0.05);
+}
+
+.bot-peek-bubble::after {
+  content: "";
+  position: absolute;
+  right: 18px;
+  bottom: -6px;
+  width: 10px;
+  height: 10px;
+  background: #ffffff;
+  border-right: 1px solid var(--border-strong);
+  border-bottom: 1px solid var(--border-strong);
+  transform: rotate(45deg);
+}
+
+.bot-peek-main {
+  border: 0;
+  background: transparent;
+  padding: 4px 2px;
+  text-align: left;
+  color: var(--text);
+  font-size: 0.83rem;
+  font-weight: 580;
+  line-height: 1.35;
+  flex: 1;
+  min-width: 0;
+}
+
+.bot-peek-dismiss {
+  border: 0;
+  background: transparent;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--text-light);
+  font-size: 1rem;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.bot-peek-dismiss:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+/* Mobile-safe placement: always cleanly above bottom nav bar & launcher, never clipped */
+@media (max-width: 720px) {
+  .bot-peek-wrap {
+    right: 14px;
+    bottom: calc(134px + env(safe-area-inset-bottom, 0px));
+    max-width: calc(100vw - 28px);
+  }
+
+  .bot-peek-bubble {
+    padding: 8px 8px 8px 14px;
+  }
+
+  .bot-peek-main {
+    font-size: 0.84rem;
+    min-height: 30px;
+    display: flex;
+    align-items: center;
+  }
+
+  .bot-peek-dismiss {
+    width: 32px;
+    height: 32px;
+  }
+
+  /* Subtle half-edge peek feel on mobile when idle */
+  .bot-fab.is-peeking {
+    transform: translate(-5px, -3px) rotate(-5deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bot-fab,
+  .bot-fab.is-idle-breathe,
+  .bot-fab.is-peeking,
+  .bot-fab.is-happy,
+  .bot-eye,
+  .bot-header-avatar.is-nodding {
+    animation: none !important;
+    transform: none !important;
+  }
+}
+
+@media print {
+  .bot-peek-wrap {
+    display: none !important;
+  }
+}

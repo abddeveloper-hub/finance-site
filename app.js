@@ -374,6 +374,7 @@
         accent: "ink",
         lastBackupAt: Date.now(),
         backupReminderSnoozeUntil: 0,
+        botPeekEnabled: true,
         sampleBannerDismissed: false,
         hideAmounts: false,
       },
@@ -660,6 +661,7 @@
         accent,
         lastBackupAt,
         backupReminderSnoozeUntil,
+        botPeekEnabled: parsed.settings?.botPeekEnabled !== false,
         sampleBannerDismissed: Boolean(parsed.settings?.sampleBannerDismissed),
         hideAmounts: Boolean(parsed.settings?.hideAmounts),
       },
@@ -844,6 +846,7 @@
     backupReminderSaveBtn: document.getElementById("backupReminderSaveBtn"),
     backupReminderSnoozeBtn: document.getElementById("backupReminderSnoozeBtn"),
     lastBackupStatus: document.getElementById("lastBackupStatus"),
+    botPeekToggle: document.getElementById("botPeekToggle"),
     shareSummaryImgBtn: document.getElementById("shareSummaryImgBtn"),
     weekdayTopBadge: document.getElementById("weekdayTopBadge"),
     weekdayChartWrap: document.getElementById("weekdayChartWrap"),
@@ -3949,6 +3952,10 @@
 
     renderAll();
 
+    if (typeof window.DaybookBotNotify === "function") {
+      window.DaybookBotNotify("saved", `Saved ${formatMoney(entry.amountCents)}! Need anything else?`);
+    }
+
     showToast(`Saved ${formatMoney(entry.amountCents)} · ${entry.note || entry.category}`, () => {
       state.entries = state.entries.filter((x) => x.id !== entry.id);
       saveState();
@@ -4076,6 +4083,9 @@
     el.monthlyLimitInput.value = state.settings.monthlyLimitCents
       ? centsToInput(state.settings.monthlyLimitCents)
       : "";
+    if (el.botPeekToggle) {
+      el.botPeekToggle.checked = state.settings.botPeekEnabled !== false;
+    }
     el.settingsStatus.hidden = true;
     el.addCategoryError.hidden = true;
     el.confirmClearAllBox.hidden = true;
@@ -4481,6 +4491,9 @@
           if (Number.isFinite(source.settings.backupReminderSnoozeUntil)) {
             state.settings.backupReminderSnoozeUntil = Math.round(source.settings.backupReminderSnoozeUntil);
           }
+          if (typeof source.settings.botPeekEnabled === "boolean") {
+            state.settings.botPeekEnabled = source.settings.botPeekEnabled;
+          }
           state.settings.sampleBannerDismissed = Boolean(source.settings.sampleBannerDismissed);
           state.settings.hideAmounts = Boolean(source.settings.hideAmounts);
         }
@@ -4596,6 +4609,17 @@
       renderBackupReminder();
       showToast("We'll remind you again next month");
     });
+
+    // Bot peeking tips toggle in Settings
+    if (el.botPeekToggle) {
+      el.botPeekToggle.addEventListener("change", () => {
+        state.settings.botPeekEnabled = Boolean(el.botPeekToggle.checked);
+        saveState();
+        if (typeof window.DaybookBotNotify === "function") {
+          window.DaybookBotNotify(state.settings.botPeekEnabled ? "peek_now" : "hide_peek");
+        }
+      });
+    }
 
     // Accent color picker
     document.querySelectorAll("[data-accent-pick]").forEach((btn) => {
@@ -5384,6 +5408,7 @@
       const dueRecurring = state.recurring.filter((r) => isRecurringDue(r));
       return {
         state,
+        view: ui.view,
         period: ui.period,
         today,
         yesterday: getOffsetDateStr(-1),

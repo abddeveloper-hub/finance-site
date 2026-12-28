@@ -12,12 +12,22 @@
   const micBtn = document.getElementById("botMicBtn");
   const chipsBar = document.getElementById("botChipsBar");
   const statusSubtitle = document.getElementById("botStatusSubtitle");
+  const peekWrap = document.getElementById("botPeekWrap");
+  const peekText = document.getElementById("botPeekText");
+  const peekActionBtn = document.getElementById("botPeekActionBtn");
+  const peekDismissBtn = document.getElementById("botPeekDismissBtn");
+  const headerAvatar = document.getElementById("botHeaderAvatar");
 
   if (!fab || !modal || !messagesEl || !form || !input) return;
 
   let initialized = false;
   let recognition = null;
   let isListening = false;
+  let peekTimer = null;
+  let peekHideTimer = null;
+  let peekSnoozeUntil = 0;
+  let pendingPeekPrompt = null;
+  let tipCursor = 0;
 
   const AUTO_CATEGORY_RULES = [
     { type: "income", cat: "Salary", words: ["salary", "payroll", "paycheck", "wage", "stipend"] },
@@ -101,7 +111,130 @@
     row.appendChild(cardNode);
     messagesEl.appendChild(row);
     scrollBottom();
+    nodHeaderAvatar();
   }
+
+  function nodHeaderAvatar() {
+    if (!headerAvatar) return;
+    headerAvatar.classList.remove("is-nodding");
+    void headerAvatar.offsetWidth;
+    headerAvatar.classList.add("is-nodding");
+  }
+
+  function hopFab() {
+    fab.classList.remove("is-happy");
+    void fab.offsetWidth;
+    fab.classList.add("is-happy");
+    setTimeout(() => fab.classList.remove("is-happy"), 680);
+  }
+
+  function isPeekAllowed() {
+    const a = api();
+    const ctx = a ? a.getContext() : null;
+    if (ctx && ctx.state && ctx.state.settings && ctx.state.settings.botPeekEnabled === false) {
+      return false;
+    }
+    if (typeof document !== "undefined" && document.hidden) return false;
+    if (!modal.hidden) return false;
+    // Pause while any other modal is open
+    const otherIds = ["editModal", "settingsModal", "walletModal", "historyModal"];
+    for (const id of otherIds) {
+      const m = document.getElementById(id);
+      if (m && !m.hidden) return false;
+    }
+    return true;
+  }
+
+  function hidePeekBubble() {
+    if (peekHideTimer) {
+      clearTimeout(peekHideTimer);
+      peekHideTimer = null;
+    }
+    if (peekWrap) {
+      peekWrap.classList.remove("is-visible");
+      peekWrap.setAttribute("aria-hidden", "true");
+    }
+    fab.classList.remove("is-peeking");
+  }
+
+  function pickSmartPeek() {
+    const a = api();
+    if (!a) return { text: "Need any help logging today?", prompt: null };
+    const ctx = a.getContext();
+    const view = ctx.view || "log";
+    if (view === "summary") {
+      return { text: "Want a quick monthly recap?", prompt: "compare last month" };
+    }
+    if (view === "plans") {
+      if (ctx.dueRecurring.length > 0) {
+        return {
+          text: `${ctx.dueRecurring.length} bill${ctx.dueRecurring.length === 1 ? "" : "s"} due — log now?`,
+          prompt: "bills due",
+        };
+      }
+      return { text: "Want to check bills or savings?", prompt: "bills due" };
+    }
+
+    const todaySpent = ctx.monthEntries
+      .filter((e) => e.type === "expense" && e.date === ctx.today)
+      .reduce((s, e) => s + e.amountCents, 0);
+
+    const pool = [
+      { text: "Need any help logging today?", prompt: null },
+      { text: "Tip: say 'spent 150 lunch cash'", prompt: "help" },
+      { text: "ATM visit? Try 'withdrew 2000'", prompt: "wallet split" },
+      { text: "See your Cash vs. UPI split?", prompt: "wallet split" },
+    ];
+    if (ctx.dueRecurring.length > 0) {
+      pool.unshift({
+        text: `${ctx.dueRecurring.length} bill${ctx.dueRecurring.length === 1 ? "" : "s"} due — want to log?`,
+        prompt: "bills due",
+      });
+    } else if (todaySpent === 0) {
+      pool.unshift({ text: "No spending today — nice!", prompt: "spent today" });
+    }
+    const chosen = pool[tipCursor % pool.length];
+    tipCursor += 1;
+    return chosen;
+  }
+
+  function triggerPeek(customText = null, customPrompt = null, durationMs = 6200) {
+    if (!peekWrap || !peekText || !isPeekAllowed()) return;
+    if (!customText && Date.now() < peekSnoozeUntil) return;
+
+    const chosen = customText ? { text: customText, prompt: customPrompt } : pickSmartPeek();
+    pendingPeekPrompt = chosen.prompt || null;
+    peekText.textContent = chosen.text;
+
+    peekWrap.classList.add("is-visible");
+    peekWrap.setAttribute("aria-hidden", "false");
+    fab.classList.add("is-peeking");
+
+    if (peekHideTimer) clearTimeout(peekHideTimer);
+    peekHideTimer = setTimeout(hidePeekBubble, durationMs);
+  }
+
+  function scheduleNextPeek(delayMs = 42000) {
+    if (peekTimer) clearTimeout(peekTimer);
+    peekTimer = setTimeout(() => {
+      triggerPeek();
+      scheduleNextPeek(42000);
+    }, delayMs);
+  }
+
+  window.DaybookBotNotify = (eventName, message = "") => {
+    if (eventName === "saved") {
+      hopFab();
+      if (isPeekAllowed() && Date.now() >= peekSnoozeUntil) {
+        triggerPeek(message || "Saved! Need anything else?", null, 4200);
+      }
+    } else if (eventName === "peek_now") {
+      peekSnoozeUntil = 0;
+      triggerPeek("Tips are back on! Need any help?", null, 4500);
+    } else if (eventName === "hide_peek") {
+      hidePeekBubble();
+    }
+  };
 
   function showTypingThen(fn) {
     const reduced =
@@ -662,7 +795,8 @@
   }
 
   /* ---------------- Open / Close / Reset ---------------- */
-  function openBot() {
+  function openBot(autoPrompt = null) {
+    hidePeekBubble();
     modal.hidden = false;
     if (!initialized) {
       messagesEl.textContent = "";
@@ -674,6 +808,9 @@
         messagesEl.textContent = "";
         appendBotCard(buildGreetingCard());
       }
+    }
+    if (autoPrompt) {
+      handleUserMessage(autoPrompt);
     }
     setTimeout(() => input.focus(), 60);
   }
@@ -727,8 +864,27 @@
   }
 
   /* ---------------- Events ---------------- */
-  fab.addEventListener("click", openBot);
+  fab.addEventListener("click", () => openBot());
   clearBtn.addEventListener("click", clearChat);
+
+  if (peekActionBtn) {
+    peekActionBtn.addEventListener("click", () => {
+      const prompt = pendingPeekPrompt;
+      pendingPeekPrompt = null;
+      openBot(prompt);
+    });
+  }
+
+  if (peekDismissBtn) {
+    peekDismissBtn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      peekSnoozeUntil = Date.now() + 120000; // quiet for 2 minutes
+      hidePeekBubble();
+    });
+  }
+
+  // First gentle peek shortly after opening, then calm periodic peeks
+  scheduleNextPeek(3500);
 
   modal.addEventListener("click", (ev) => {
     if (ev.target === modal) modal.hidden = true;

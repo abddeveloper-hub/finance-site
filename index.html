@@ -929,6 +929,14 @@
               </button>
             </div>
           </div>
+
+          <label class="toggle-row" for="botPeekToggle">
+            <span>
+              <span class="toggle-title">Bot peeking tips</span>
+              <span class="toggle-sub">Let Daybook Bot gently peek in with helpful prompts</span>
+            </span>
+            <input type="checkbox" id="botPeekToggle" class="toggle-checkbox" checked />
+          </label>
         </section>
 
         <!-- Custom Categories -->
@@ -1045,13 +1053,26 @@
     </div>
   </div>
 
+  <!-- Daybook Bot Peek-In Bubble (slides cleanly above launcher) -->
+  <div class="bot-peek-wrap" id="botPeekWrap" aria-live="polite" aria-hidden="true">
+    <div class="bot-peek-bubble" id="botPeekBubble">
+      <button type="button" class="bot-peek-main" id="botPeekActionBtn">
+        <span class="bot-peek-text" id="botPeekText">Need any help logging today?</span>
+      </button>
+      <button type="button" class="bot-peek-dismiss" id="botPeekDismissBtn" aria-label="Hide tip" title="Hide tip">×</button>
+    </div>
+  </div>
+
   <!-- Floating Daybook Bot Launcher (Option A) -->
-  <button type="button" class="bot-fab" id="botFabBtn" aria-label="Open Daybook Bot" aria-haspopup="dialog" aria-controls="botModal">
+  <button type="button" class="bot-fab is-idle-breathe" id="botFabBtn" aria-label="Open Daybook Bot" aria-haspopup="dialog" aria-controls="botModal">
     <span class="bot-fab-avatar" aria-hidden="true">
-      <svg viewBox="0 0 32 32" width="24" height="24">
+      <svg viewBox="0 0 32 32" width="26" height="26">
         <circle cx="16" cy="16" r="15" fill="var(--accent)" />
-        <circle class="bot-eye" cx="11.5" cy="16" r="2.6" fill="#ffffff" />
-        <circle class="bot-eye bot-eye-r" cx="20.5" cy="16" r="2.6" fill="#10b981" />
+        <g class="bot-eyes-group">
+          <circle class="bot-eye" cx="11.5" cy="14.5" r="2.5" fill="#ffffff" />
+          <circle class="bot-eye bot-eye-r" cx="20.5" cy="14.5" r="2.5" fill="#10b981" />
+        </g>
+        <path class="bot-smile" d="M11.5 20.5c1.5 1.8 3 2.5 4.5 2.5s3-.7 4.5-2.5" fill="none" stroke="#a7f3d0" stroke-width="1.9" stroke-linecap="round" />
       </svg>
       <span class="bot-live-dot"></span>
     </span>
@@ -1065,11 +1086,14 @@
 
       <div class="bot-header">
         <div class="bot-header-left">
-          <div class="bot-header-avatar" aria-hidden="true">
+          <div class="bot-header-avatar" id="botHeaderAvatar" aria-hidden="true">
             <svg viewBox="0 0 36 36" width="36" height="36">
               <circle cx="18" cy="18" r="17" fill="var(--accent)" />
-              <circle class="bot-eye" cx="13" cy="18" r="3" fill="#ffffff" />
-              <circle class="bot-eye bot-eye-r" cx="23" cy="18" r="3" fill="#10b981" />
+              <g class="bot-eyes-group">
+                <circle class="bot-eye" cx="13" cy="16.5" r="2.9" fill="#ffffff" />
+                <circle class="bot-eye bot-eye-r" cx="23" cy="16.5" r="2.9" fill="#10b981" />
+              </g>
+              <path class="bot-smile is-visible" d="M13 23c1.6 1.9 3.3 2.6 5 2.6s3.4-.7 5-2.6" fill="none" stroke="#a7f3d0" stroke-width="2" stroke-linecap="round" />
             </svg>
             <span class="bot-live-dot"></span>
           </div>
