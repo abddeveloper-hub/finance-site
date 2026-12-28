@@ -1017,6 +1017,8 @@
           <p class="settings-helper" id="lastBackupStatus">Your entries stay inside this browser. Download a copy anytime for Excel or safekeeping.</p>
           <div class="backup-actions">
             <button type="button" class="btn btn-subtle" id="exportCsvBtn">Export CSV (Excel)</button>
+            <button type="button" class="btn btn-subtle" id="importCsvTriggerBtn">Import CSV</button>
+            <input type="file" id="importCsvInput" accept=".csv,text/csv" hidden />
             <button type="button" class="btn btn-subtle" id="exportJsonBtn">Download backup (.json)</button>
             <button type="button" class="btn btn-subtle" id="importJsonTriggerBtn">Restore backup</button>
             <input type="file" id="importJsonInput" accept="application/json,.json" hidden />

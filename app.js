@@ -960,6 +960,8 @@
     addCategoryError: document.getElementById("addCategoryError"),
     customCatsList: document.getElementById("customCatsList"),
     exportCsvBtn: document.getElementById("exportCsvBtn"),
+    importCsvTriggerBtn: document.getElementById("importCsvTriggerBtn"),
+    importCsvInput: document.getElementById("importCsvInput"),
     exportJsonBtn: document.getElementById("exportJsonBtn"),
     importJsonTriggerBtn: document.getElementById("importJsonTriggerBtn"),
     importJsonInput: document.getElementById("importJsonInput"),
@@ -4243,6 +4245,179 @@
     setSettingsStatus("Backup file downloaded.");
   }
 
+  /* ---------------- CSV Import (Excel / Google Sheets) ---------------- */
+  function parseCsvRows(text) {
+    const clean = String(text || "").replace(/^\uFEFF/, "");
+    const rows = [];
+    let row = [];
+    let field = "";
+    let inQuotes = false;
+
+    for (let i = 0; i < clean.length; i += 1) {
+      const ch = clean[i];
+      if (inQuotes) {
+        if (ch === '"') {
+          if (clean[i + 1] === '"') {
+            field += '"';
+            i += 1;
+          } else {
+            inQuotes = false;
+          }
+        } else {
+          field += ch;
+        }
+      } else if (ch === '"') {
+        inQuotes = true;
+      } else if (ch === ",") {
+        row.push(field.trim());
+        field = "";
+      } else if (ch === "\n") {
+        row.push(field.trim());
+        if (row.some((c) => c !== "")) rows.push(row);
+        row = [];
+        field = "";
+      } else if (ch !== "\r") {
+        field += ch;
+      }
+    }
+    row.push(field.trim());
+    if (row.some((c) => c !== "")) rows.push(row);
+    return rows;
+  }
+
+  function normalizeCsvDate(raw) {
+    const s = String(raw || "").replace(/^'/, "").trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+    const m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+    if (m) {
+      let p1 = Number(m[1]);
+      let p2 = Number(m[2]);
+      const yr = Number(m[3]);
+      // Prefer day-first (DD/MM/YYYY) unless the second part exceeds 12
+      let day = p1;
+      let mon = p2;
+      if (p2 > 12 && p1 <= 12) {
+        mon = p1;
+        day = p2;
+      }
+      if (mon >= 1 && mon <= 12 && day >= 1 && day <= 31 && yr >= 1970 && yr <= 2100) {
+        return `${yr}-${pad2(mon)}-${pad2(day)}`;
+      }
+    }
+    return null;
+  }
+
+  function normalizeCsvMethod(raw) {
+    const s = String(raw || "").trim().toLowerCase();
+    if (!s) return "UPI / Bank";
+    if (s.includes("cash")) return "Cash";
+    if (s.includes("upi") || s.includes("bank") || s.includes("gpay") || s.includes("phonepe") || s.includes("paytm")) {
+      return "UPI / Bank";
+    }
+    if (s.includes("card") || s.includes("credit") || s.includes("debit")) return "Card";
+    return "Other";
+  }
+
+  function importEntriesFromCsvText(text) {
+    const rows = parseCsvRows(text);
+    if (rows.length < 2) {
+      return { ok: false, error: "CSV needs a header row and at least one entry row." };
+    }
+
+    const headers = rows[0].map((h) => h.replace(/^'/, "").trim().toLowerCase());
+    const findCol = (names) => headers.findIndex((h) => names.some((n) => h === n || h.includes(n)));
+
+    const iDate = findCol(["date"]);
+    const iAmount = findCol(["amount", "value", "total", "price"]);
+    const iType = findCol(["type", "kind"]);
+    const iCategory = findCol(["category", "group"]);
+    const iNote = findCol(["what for", "note", "description", "item", "detail"]);
+    const iMethod = findCol(["paid by", "method", "payment", "account"]);
+
+    if (iDate === -1 || iAmount === -1) {
+      return { ok: false, error: "CSV must include at least Date and Amount columns." };
+    }
+
+    let imported = 0;
+    let skipped = 0;
+    for (let r = 1; r < rows.length; r += 1) {
+      const cols = rows[r];
+      const date = normalizeCsvDate(cols[iDate]);
+      const rawAmt = String(cols[iAmount] || "")
+        .replace(/^'/, "")
+        .replace(/[₹$€£৳,\s]/g, "")
+        .trim();
+      const isNeg = rawAmt.startsWith("-");
+      const amountCents = parseAmountToCents(rawAmt.replace(/^[+-]/, ""));
+      if (!date || !amountCents) {
+        skipped += 1;
+        continue;
+      }
+
+      let type = "expense";
+      if (iType !== -1) {
+        const tv = String(cols[iType] || "").trim().toLowerCase();
+        if (tv === "received" || tv === "income" || tv === "credit" || tv === "in" || tv === "+") {
+          type = "income";
+        } else {
+          type = "expense";
+        }
+      } else {
+        type = isNeg ? "expense" : "expense";
+      }
+
+      const category =
+        (iCategory !== -1 ? String(cols[iCategory] || "").replace(/^'/, "").trim() : "") || "Other";
+      const note =
+        iNote !== -1 ? String(cols[iNote] || "").replace(/^'/, "").trim().slice(0, 100) : "";
+      const method = iMethod !== -1 ? normalizeCsvMethod(cols[iMethod]) : "UPI / Bank";
+
+      state.entries.push({
+        id: generateId(),
+        type,
+        amountCents,
+        note,
+        category: category.slice(0, 30),
+        date,
+        method,
+        createdAt: Date.now() + r,
+        isSample: false,
+      });
+      imported += 1;
+    }
+
+    if (imported === 0) {
+      return { ok: false, error: "No valid rows found in that CSV file." };
+    }
+
+    recordActivity("add", `Imported ${imported} ${imported === 1 ? "entry" : "entries"} from CSV`);
+    saveState();
+    renderAll();
+    return { ok: true, imported, skipped };
+  }
+
+  function handleImportCsv(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const res = importEntriesFromCsvText(String(reader.result || ""));
+        if (!res.ok) {
+          setSettingsStatus(res.error, true);
+        } else {
+          const skipMsg = res.skipped > 0 ? ` (${res.skipped} skipped)` : "";
+          setSettingsStatus(`Imported ${res.imported} ${res.imported === 1 ? "entry" : "entries"} from CSV${skipMsg}.`);
+          showToast(`Imported ${res.imported} entries`);
+        }
+      } catch {
+        setSettingsStatus("Could not read that CSV file.", true);
+      } finally {
+        el.importCsvInput.value = "";
+      }
+    };
+    reader.readAsText(file);
+  }
+
   function handleImportJson(file) {
     if (!file) return;
     const reader = new FileReader();
@@ -4696,6 +4871,10 @@
 
     el.addCategoryForm.addEventListener("submit", handleAddCategory);
     el.exportCsvBtn.addEventListener("click", exportCsv);
+    el.importCsvTriggerBtn.addEventListener("click", () => el.importCsvInput.click());
+    el.importCsvInput.addEventListener("change", () => {
+      handleImportCsv(el.importCsvInput.files?.[0]);
+    });
     el.exportJsonBtn.addEventListener("click", exportJson);
     el.importJsonTriggerBtn.addEventListener("click", () => el.importJsonInput.click());
     el.importJsonInput.addEventListener("change", () => {

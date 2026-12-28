@@ -1,10 +1,32 @@
-# Publish Daybook on Google Play Store
+# Publish Daybook on Android (Free APK or Google Play Store)
 
 Everything on the web side is already prepared and live at:
 - **App URL:** `https://abddeveloper-hub.github.io/finance-site/`
 - **Privacy Policy URL:** `https://abddeveloper-hub.github.io/finance-site/privacy.html`
 - **Manifest:** `https://abddeveloper-hub.github.io/finance-site/manifest.json`
 - **Digital Asset Links:** `https://abddeveloper-hub.github.io/finance-site/.well-known/assetlinks.json`
+
+## Free Options (No \$25 Play Store Fee)
+
+### Option A — Instant Install on Android & iPhone (Easiest, Zero Warnings)
+Share `https://abddeveloper-hub.github.io/finance-site/`. Anyone can tap **Install app** (Chrome) or **Share → Add to Home Screen** (Safari). It runs full-screen, works offline, and updates automatically whenever you push to GitHub.
+
+### Option B — Free Shareable `.apk` via GitHub Releases or itch.io
+1. Open [https://www.pwabuilder.com](https://www.pwabuilder.com) and paste `https://abddeveloper-hub.github.io/finance-site/`.
+2. Click **Package for Stores → Android → Generate Package** (choose APK or download the zip containing the `.apk`).
+3. Upload the `.apk` to:
+   - **GitHub Releases** (`github.com/abddeveloper-hub/finance-site/releases → Draft a new release`) for a free permanent download link, **or**
+   - **itch.io** (free account, clean public app page).
+   *(Android shows a one-time "Install unknown apps" prompt for sideloaded APKs, which is normal.)*
+
+### Option C — Free App Stores (\$0 Developer Account)
+- **Samsung Galaxy Store** — free developer account.
+- **Amazon Appstore** — free developer account.
+- **Uptodown** / **APKPure** — free to submit a signed `.apk`.
+
+---
+
+## Google Play Store (\$25 One-Time Fee)
 
 ## Step 1: Create your Android Package (.aab) with PWABuilder (Free, No Coding)
 1. Open [https://www.pwabuilder.com](https://www.pwabuilder.com).
