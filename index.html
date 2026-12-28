@@ -1053,6 +1053,38 @@
     </div>
   </div>
 
+  <!-- Roaming Bot Tour Layer (emerges from behind, glides to spots, asks what you need, docks into launcher) -->
+  <div class="bot-roamer-layer" id="botRoamerLayer" hidden aria-live="polite">
+    <div class="bot-roamer-actor" id="botRoamerActor">
+      <div class="bot-roamer-avatar" id="botRoamerAvatar" aria-hidden="true">
+        <svg viewBox="0 0 44 44" width="44" height="44">
+          <circle cx="22" cy="22" r="21" fill="var(--accent)" stroke="#ffffff" stroke-width="2" />
+          <g class="bot-eyes-group" id="botRoamerEyes">
+            <circle class="bot-eye" cx="16" cy="20" r="3.4" fill="#ffffff" />
+            <circle class="bot-eye bot-eye-r" cx="28" cy="20" r="3.4" fill="#10b981" />
+          </g>
+          <path class="bot-smile is-visible" d="M16 28c2 2.2 4 3 6 3s4-.8 6-3" fill="none" stroke="#a7f3d0" stroke-width="2.2" stroke-linecap="round" />
+        </svg>
+        <span class="bot-live-dot"></span>
+      </div>
+    </div>
+
+    <div class="bot-roamer-card" id="botRoamerCard" role="dialog" aria-label="Daybook Bot guide">
+      <div class="bot-roamer-top">
+        <span class="bot-card-eyebrow" id="botRoamerStep">Daybook Bot</span>
+        <button type="button" class="bot-peek-dismiss" id="botRoamerCloseBtn" aria-label="Close guide" title="Skip">×</button>
+      </div>
+      <div class="bot-roamer-title" id="botRoamerTitle">Hi! I'm your Daybook assistant.</div>
+      <p class="bot-roamer-text" id="botRoamerText"></p>
+      <div class="bot-roamer-options" id="botRoamerOptions"></div>
+      <form class="bot-roamer-ask" id="botRoamerAskForm" autocomplete="off" hidden>
+        <input type="text" id="botRoamerAskInput" class="input bot-roamer-input" placeholder="Ask anything or type: 150 lunch cash" aria-label="Ask Daybook Bot" />
+        <button type="submit" class="btn btn-primary btn-sm">Ask</button>
+      </form>
+      <div class="bot-roamer-footer" id="botRoamerFooter"></div>
+    </div>
+  </div>
+
   <!-- Daybook Bot Peek-In Bubble (slides cleanly above launcher) -->
   <div class="bot-peek-wrap" id="botPeekWrap" aria-live="polite" aria-hidden="true">
     <div class="bot-peek-bubble" id="botPeekBubble">
@@ -1104,6 +1136,7 @@
         </div>
 
         <div class="bot-header-actions">
+          <button type="button" class="btn btn-link btn-sm" id="botTourBtn" title="Watch guided tour">Guide me</button>
           <button type="button" class="btn btn-link btn-sm" id="botClearChatBtn" title="Clear conversation">Clear</button>
           <button type="button" class="icon-btn" data-close-modal="botModal" aria-label="Close Daybook Bot">
             <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 5l10 10M15 5l-10 10" /></svg>

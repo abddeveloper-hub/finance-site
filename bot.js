@@ -17,6 +17,23 @@
   const peekActionBtn = document.getElementById("botPeekActionBtn");
   const peekDismissBtn = document.getElementById("botPeekDismissBtn");
   const headerAvatar = document.getElementById("botHeaderAvatar");
+  const tourBtn = document.getElementById("botTourBtn");
+  const roamerLayer = document.getElementById("botRoamerLayer");
+  const roamerActor = document.getElementById("botRoamerActor");
+  const roamerCard = document.getElementById("botRoamerCard");
+  const roamerStep = document.getElementById("botRoamerStep");
+  const roamerTitle = document.getElementById("botRoamerTitle");
+  const roamerText = document.getElementById("botRoamerText");
+  const roamerOptions = document.getElementById("botRoamerOptions");
+  const roamerAskForm = document.getElementById("botRoamerAskForm");
+  const roamerAskInput = document.getElementById("botRoamerAskInput");
+  const roamerFooter = document.getElementById("botRoamerFooter");
+  const roamerCloseBtn = document.getElementById("botRoamerCloseBtn");
+
+  const WELCOME_KEY = "daybook_bot_welcomed_v1";
+  let tourActive = false;
+  let tourStepIdx = 0;
+  let spotlightEl = null;
 
   if (!fab || !modal || !messagesEl || !form || !input) return;
 
@@ -135,7 +152,7 @@
       return false;
     }
     if (typeof document !== "undefined" && document.hidden) return false;
-    if (!modal.hidden) return false;
+    if (!modal.hidden || tourActive) return false;
     // Pause while any other modal is open
     const otherIds = ["editModal", "settingsModal", "walletModal", "historyModal"];
     for (const id of otherIds) {
@@ -794,6 +811,241 @@
     });
   }
 
+  /* ---------------- Roaming Guided Bot Choreography ---------------- */
+  function clearSpotlight() {
+    if (spotlightEl && spotlightEl.classList) {
+      spotlightEl.classList.remove("bot-spotlight");
+    }
+    spotlightEl = null;
+  }
+
+  function getViewportSize() {
+    return {
+      w: typeof window !== "undefined" && window.innerWidth ? window.innerWidth : 390,
+      h: typeof window !== "undefined" && window.innerHeight ? window.innerHeight : 760,
+    };
+  }
+
+  function positionActorAndCard(actorX, actorY, cardX, cardY) {
+    if (roamerActor) {
+      roamerActor.style.transform = `translate(${Math.round(actorX)}px, ${Math.round(actorY)}px) scale(1)`;
+    }
+    if (roamerCard) {
+      roamerCard.style.transform = `translate(${Math.round(cardX)}px, ${Math.round(cardY)}px) scale(1)`;
+      roamerCard.classList.add("is-visible");
+    }
+  }
+
+  function getSafeBounds() {
+    const { w, h } = getViewportSize();
+    const isMobile = w <= 720;
+    return {
+      w,
+      h,
+      isMobile,
+      topMin: isMobile ? 64 : 74,
+      bottomSafe: isMobile ? h - 88 : h - 24,
+      cardW: isMobile ? Math.max(260, w - 24) : Math.min(336, w - 28),
+    };
+  }
+
+  function placeNearElement(targetEl, preferCenter = false) {
+    const b = getSafeBounds();
+    const estCardH = preferCenter ? 250 : 180;
+    let cardX = b.isMobile ? 12 : Math.max(16, (b.w - b.cardW) / 2);
+    let cardY = Math.max(b.topMin, Math.min(b.bottomSafe - estCardH, b.h * 0.34));
+
+    if (!preferCenter && targetEl && typeof targetEl.getBoundingClientRect === "function") {
+      if (typeof targetEl.scrollIntoView === "function") {
+        targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+      const rect = targetEl.getBoundingClientRect();
+      if (!b.isMobile) {
+        // Sit nicely beside the card or below it
+        if (rect.right + b.cardW + 24 < b.w) {
+          cardX = rect.right + 16;
+          cardY = Math.max(b.topMin, Math.min(b.bottomSafe - estCardH, rect.top + 8));
+        } else {
+          cardX = Math.max(16, Math.min(b.w - b.cardW - 16, rect.left + (rect.width - b.cardW) / 2));
+          cardY =
+            rect.bottom + estCardH + 18 < b.bottomSafe
+              ? rect.bottom + 14
+              : Math.max(b.topMin, rect.top - estCardH - 14);
+        }
+      } else {
+        cardX = 12;
+        cardY =
+          rect.bottom + estCardH + 14 < b.bottomSafe
+            ? rect.bottom + 12
+            : Math.max(b.topMin, b.bottomSafe - estCardH - 12);
+      }
+    }
+
+    const actorX = b.isMobile
+      ? Math.max(12, Math.min(b.w - 64, cardX + b.cardW - 58))
+      : Math.max(14, Math.min(b.w - 64, cardX - 24));
+    const actorY = Math.max(b.topMin - 24, cardY - 34);
+    positionActorAndCard(actorX, actorY, cardX, cardY);
+  }
+
+  const TOUR_STOPS = [
+    {
+      step: "1 / 3 · Welcome",
+      selector: ".summary-grid",
+      title: "Hi! I'm right behind you",
+      text: "This is your live Balance, split clearly between Cash in hand and UPI / Bank — always up to date.",
+      options: [{ label: "Show my wallet", prompt: "wallet split" }],
+    },
+    {
+      step: "2 / 3 · Quick Log",
+      selector: "#quickAddSection",
+      title: "Log anything in seconds",
+      text: "Use the form here, tap a quick template, or just talk/type to me like \"spent 150 lunch cash\".",
+      options: [{ label: "See top categories", prompt: "where did my money go" }],
+    },
+    {
+      step: "3 / 3 · Ask Me",
+      center: true,
+      title: "What do you need right now?",
+      text: "Tap any option below or ask your own question — when you're done, I'll head right back to my corner.",
+      askBox: true,
+      options: [
+        { label: "Wallet split", prompt: "wallet split" },
+        { label: "Spent today", prompt: "spent today" },
+        { label: "Top categories", prompt: "where did my money go" },
+        { label: "Compare month", prompt: "compare last month" },
+        { label: "Bills due", prompt: "bills due" },
+        { label: "Who owes me?", prompt: "who owes me" },
+      ],
+    },
+  ];
+
+  function renderTourStop(idx) {
+    if (!roamerLayer || !roamerCard) return;
+    clearSpotlight();
+    const stop = TOUR_STOPS[idx];
+    if (!stop) {
+      dockRoamerHome();
+      return;
+    }
+
+    tourStepIdx = idx;
+    roamerStep.textContent = stop.step;
+    roamerTitle.textContent = stop.title;
+    roamerText.textContent = stop.text;
+
+    roamerOptions.textContent = "";
+    for (const opt of stop.options || []) {
+      const btn = el("button", "bot-roamer-opt-btn", opt.label);
+      btn.type = "button";
+      btn.addEventListener("click", () => {
+        dockRoamerHome(() => openBot(opt.prompt));
+      });
+      roamerOptions.appendChild(btn);
+    }
+
+    roamerAskForm.hidden = !stop.askBox;
+    if (stop.askBox) roamerAskInput.value = "";
+
+    roamerFooter.textContent = "";
+    const skipBtn = el("button", "btn btn-link btn-sm", idx === TOUR_STOPS.length - 1 ? "Done" : "Skip");
+    skipBtn.type = "button";
+    skipBtn.addEventListener("click", () => dockRoamerHome());
+    roamerFooter.appendChild(skipBtn);
+
+    if (idx < TOUR_STOPS.length - 1) {
+      const nextBtn = el("button", "btn btn-primary btn-sm", "Next →");
+      nextBtn.type = "button";
+      nextBtn.addEventListener("click", () => renderTourStop(idx + 1));
+      roamerFooter.appendChild(nextBtn);
+    }
+
+    const target =
+      stop.selector && typeof document.querySelector === "function"
+        ? document.querySelector(stop.selector)
+        : null;
+    if (target && target.classList) {
+      target.classList.add("bot-spotlight");
+      spotlightEl = target;
+    }
+
+    if (roamerActor) {
+      roamerActor.classList.toggle("is-curious", idx === 0);
+    }
+
+    // Small delay lets smooth scroll settle slightly on mobile
+    setTimeout(() => {
+      if (tourActive) placeNearElement(target, Boolean(stop.center));
+    }, stop.center ? 60 : 180);
+  }
+
+  function startRoamerTour() {
+    if (!roamerLayer || !roamerActor || !roamerCard) return;
+    hidePeekBubble();
+    modal.hidden = true;
+    const a = api();
+    if (a && a.getContext().view !== "log") {
+      a.goToView("log");
+    }
+
+    tourActive = true;
+    roamerLayer.hidden = false;
+    roamerActor.classList.remove("is-docking");
+    roamerCard.classList.remove("is-visible");
+    fab.classList.add("is-dock-hidden");
+
+    const { w, h } = getViewportSize();
+    // Stage 1: start hidden just behind the right edge of the screen
+    roamerActor.style.transform = `translate(${Math.round(w + 60)}px, ${Math.round(h * 0.42)}px) scale(0.85)`;
+    roamerCard.style.transform = `translate(${Math.round(w + 20)}px, ${Math.round(h * 0.45)}px) scale(0.95)`;
+
+    // Smoothly emerge from behind the right edge, then move to stop 1
+    setTimeout(() => {
+      if (!tourActive) return;
+      roamerActor.style.transform = `translate(${Math.round(w - 74)}px, ${Math.round(h * 0.36)}px) scale(1.05)`;
+      roamerActor.classList.add("is-curious");
+      setTimeout(() => {
+        if (tourActive) renderTourStop(0);
+      }, 420);
+    }, 60);
+  }
+
+  function dockRoamerHome(afterDockFn = null) {
+    if (!tourActive || !roamerLayer || !roamerActor || !roamerCard) {
+      if (afterDockFn) afterDockFn();
+      return;
+    }
+    tourActive = false;
+    clearSpotlight();
+    roamerCard.classList.remove("is-visible");
+    roamerActor.classList.add("is-docking");
+
+    // Glide straight back to the exact resting corner point of #botFabBtn
+    let targetX = getViewportSize().w - 72;
+    let targetY = getViewportSize().h - 110;
+    if (typeof fab.getBoundingClientRect === "function") {
+      const r = fab.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) {
+        targetX = r.left + r.width / 2 - 25;
+        targetY = r.top + r.height / 2 - 25;
+      }
+    }
+    roamerActor.style.transform = `translate(${Math.round(targetX)}px, ${Math.round(targetY)}px) scale(0.65)`;
+
+    setTimeout(() => {
+      roamerLayer.hidden = true;
+      roamerActor.classList.remove("is-docking", "is-curious");
+      fab.classList.remove("is-dock-hidden");
+      hopFab();
+      if (typeof afterDockFn === "function") afterDockFn();
+    }, 620);
+  }
+
+  window.DaybookBotTour = {
+    start: startRoamerTour,
+    stop: dockRoamerHome,
+  };
+
   /* ---------------- Open / Close / Reset ---------------- */
   function openBot(autoPrompt = null) {
     hidePeekBubble();
@@ -866,6 +1118,27 @@
   /* ---------------- Events ---------------- */
   fab.addEventListener("click", () => openBot());
   clearBtn.addEventListener("click", clearChat);
+  if (tourBtn) {
+    tourBtn.addEventListener("click", () => startRoamerTour());
+  }
+  if (roamerCloseBtn) {
+    roamerCloseBtn.addEventListener("click", () => dockRoamerHome());
+  }
+  if (roamerAskForm) {
+    roamerAskForm.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      const q = roamerAskInput.value.trim();
+      if (!q) return;
+      roamerAskInput.value = "";
+      dockRoamerHome(() => openBot(q));
+    });
+  }
+
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape" && tourActive) {
+      dockRoamerHome();
+    }
+  });
 
   if (peekActionBtn) {
     peekActionBtn.addEventListener("click", () => {
@@ -883,8 +1156,29 @@
     });
   }
 
-  // First gentle peek shortly after opening, then calm periodic peeks
-  scheduleNextPeek(3500);
+  // First-time charming entrance from behind → moves to spots → asks → docks back to corner
+  let hasWelcomed = false;
+  try {
+    hasWelcomed = localStorage.getItem(WELCOME_KEY) === "1";
+  } catch {
+    hasWelcomed = true;
+  }
+
+  if (!hasWelcomed) {
+    setTimeout(() => {
+      const a = api();
+      const enabled = !a || a.getContext().state.settings.botPeekEnabled !== false;
+      if (enabled && modal.hidden && !tourActive) {
+        try {
+          localStorage.setItem(WELCOME_KEY, "1");
+        } catch {}
+        startRoamerTour();
+      }
+    }, 1200);
+    scheduleNextPeek(48000);
+  } else {
+    scheduleNextPeek(3500);
+  }
 
   modal.addEventListener("click", (ev) => {
     if (ev.target === modal) modal.hidden = true;
