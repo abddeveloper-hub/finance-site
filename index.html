@@ -101,6 +101,17 @@
         </div>
       </div>
 
+      <!-- Monthly Backup Reminder (shown only after 30+ days without backup) -->
+      <div class="sample-banner" id="backupReminderBanner" hidden>
+        <p class="sample-banner-text" id="backupReminderText">
+          It's been a while since your last backup. Save a copy for safekeeping?
+        </p>
+        <div class="sample-banner-actions">
+          <button type="button" class="btn btn-primary btn-sm" id="backupReminderSaveBtn">Download backup</button>
+          <button type="button" class="btn btn-subtle btn-sm" id="backupReminderSnoozeBtn">Later</button>
+        </div>
+      </div>
+
       <div class="sample-banner" id="sampleBanner" hidden>
         <p class="sample-banner-text">
           Showing a few sample entries so you can see how Daybook works.
@@ -302,14 +313,25 @@
             <h2 class="section-heading" id="summaryReportHeading">Monthly overview</h2>
             <span class="summary-toolbar-sub">Charts, category limits, and printable report.</span>
           </div>
-          <button type="button" class="btn btn-subtle btn-sm" id="printReportBtn">
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M6 9V2h12v7" />
-              <path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2" />
-              <rect x="6" y="14" width="12" height="8" />
-            </svg>
-            <span>Print / PDF</span>
-          </button>
+          <div class="summary-toolbar-actions">
+            <button type="button" class="btn btn-subtle btn-sm" id="shareSummaryImgBtn">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="18" cy="5" r="3" />
+                <circle cx="6" cy="12" r="3" />
+                <circle cx="18" cy="19" r="3" />
+                <path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98" />
+              </svg>
+              <span>Share image</span>
+            </button>
+            <button type="button" class="btn btn-subtle btn-sm" id="printReportBtn">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M6 9V2h12v7" />
+                <path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2" />
+                <rect x="6" y="14" width="12" height="8" />
+              </svg>
+              <span>Print / PDF</span>
+            </button>
+          </div>
         </div>
 
         <!-- Quick Plain-English Facts -->
@@ -392,6 +414,33 @@
           <p class="chart-swipe-hint" aria-hidden="true">Swipe chart horizontally to see all days →</p>
           <div class="chart-tooltip" id="chartTooltip" role="status" hidden></div>
         </section>
+
+        <!-- Trend Charts: Weekday Spending & Balance Growth -->
+        <div class="donut-grid trend-charts-grid">
+          <section class="card chart-card-compact" aria-labelledby="weekdayChartTitle">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title" id="weekdayChartTitle">Weekday spending</h2>
+                <p class="card-subtitle">See which day of the week you spend the most.</p>
+              </div>
+              <span class="cashflow-badge" id="weekdayTopBadge">—</span>
+            </div>
+            <div id="weekdayChartWrap" class="compact-chart-wrap"></div>
+            <div class="compact-chart-note" id="weekdayChartNote"></div>
+          </section>
+
+          <section class="card chart-card-compact" aria-labelledby="balanceLineTitle">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title" id="balanceLineTitle">Balance growth</h2>
+                <p class="card-subtitle">Total balance month by month across your history.</p>
+              </div>
+              <span class="cashflow-badge" id="balanceGrowthBadge">—</span>
+            </div>
+            <div id="balanceLineWrap" class="compact-chart-wrap"></div>
+            <div class="compact-chart-note" id="balanceLineNote"></div>
+          </section>
+        </div>
 
         <!-- No-Spend Day Calendar Heatmap -->
         <section class="card heatmap-card" aria-labelledby="heatmapTitle">
@@ -858,6 +907,28 @@
             </div>
           </div>
           <p class="settings-helper">Set a monthly spending limit to show a simple progress bar on the Spent card.</p>
+
+          <div class="accent-picker-row">
+            <span class="field-label">Accent color (white background stays the same)</span>
+            <div class="accent-swatches" role="group" aria-label="Accent color">
+              <button type="button" class="accent-swatch is-active" data-accent-pick="ink" aria-label="Ink black" title="Ink black">
+                <span class="accent-dot" style="background: #111827;"></span>
+                <span>Ink</span>
+              </button>
+              <button type="button" class="accent-swatch" data-accent-pick="blue" aria-label="Blue" title="Blue">
+                <span class="accent-dot" style="background: #2563eb;"></span>
+                <span>Blue</span>
+              </button>
+              <button type="button" class="accent-swatch" data-accent-pick="emerald" aria-label="Emerald" title="Emerald">
+                <span class="accent-dot" style="background: #059669;"></span>
+                <span>Emerald</span>
+              </button>
+              <button type="button" class="accent-swatch" data-accent-pick="slate" aria-label="Slate" title="Slate">
+                <span class="accent-dot" style="background: #334155;"></span>
+                <span>Slate</span>
+              </button>
+            </div>
+          </div>
         </section>
 
         <!-- Custom Categories -->
@@ -943,7 +1014,7 @@
         <!-- Backup & Export -->
         <section class="settings-section">
           <h3 class="settings-heading">Export &amp; backup</h3>
-          <p class="settings-helper">Your entries stay inside this browser. Download a copy anytime for Excel or safekeeping.</p>
+          <p class="settings-helper" id="lastBackupStatus">Your entries stay inside this browser. Download a copy anytime for Excel or safekeeping.</p>
           <div class="backup-actions">
             <button type="button" class="btn btn-subtle" id="exportCsvBtn">Export CSV (Excel)</button>
             <button type="button" class="btn btn-subtle" id="exportJsonBtn">Download backup (.json)</button>

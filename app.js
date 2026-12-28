@@ -371,6 +371,9 @@
         monthlyLimitCents: null,
         openingCashCents: 0,
         openingUpiCents: 0,
+        accent: "ink",
+        lastBackupAt: Date.now(),
+        backupReminderSnoozeUntil: 0,
         sampleBannerDismissed: false,
         hideAmounts: false,
       },
@@ -562,22 +565,29 @@
     const text = typeof raw.text === "string" ? raw.text.trim().slice(0, 140) : "";
     if (!text) return null;
     const kind = raw.kind === "add" || raw.kind === "edit" || raw.kind === "delete" ? raw.kind : "info";
+    const entrySnapshot = raw.entrySnapshot ? sanitizeEntry(raw.entrySnapshot) : null;
     return {
       id: typeof raw.id === "string" && raw.id.trim() ? raw.id : generateId(),
       kind,
       text,
       at: Number.isFinite(raw.at) ? raw.at : Date.now(),
+      ...(entrySnapshot ? { entrySnapshot } : {}),
     };
   }
 
-  function recordActivity(kind, text) {
+  function recordActivity(kind, text, entrySnapshot = null) {
     if (!Array.isArray(state.activityLog)) state.activityLog = [];
-    state.activityLog.unshift({
+    const item = {
       id: generateId(),
       kind,
       text: String(text || "").slice(0, 140),
       at: Date.now(),
-    });
+    };
+    if (entrySnapshot) {
+      const cleaned = sanitizeEntry(entrySnapshot);
+      if (cleaned) item.entrySnapshot = cleaned;
+    }
+    state.activityLog.unshift(item);
     if (state.activityLog.length > 200) {
       state.activityLog.length = 200;
     }
@@ -623,6 +633,15 @@
     const openingUpiCents = Number.isFinite(parsed.settings?.openingUpiCents)
       ? Math.round(parsed.settings.openingUpiCents)
       : 0;
+    const validAccents = ["ink", "blue", "emerald", "slate"];
+    const accent = validAccents.includes(parsed.settings?.accent) ? parsed.settings.accent : "ink";
+    const lastBackupAt =
+      Number.isFinite(parsed.settings?.lastBackupAt) && parsed.settings.lastBackupAt > 0
+        ? Math.round(parsed.settings.lastBackupAt)
+        : 0;
+    const backupReminderSnoozeUntil = Number.isFinite(parsed.settings?.backupReminderSnoozeUntil)
+      ? Math.round(parsed.settings.backupReminderSnoozeUntil)
+      : 0;
 
     return {
       entries,
@@ -638,6 +657,9 @@
         monthlyLimitCents,
         openingCashCents,
         openingUpiCents,
+        accent,
+        lastBackupAt,
+        backupReminderSnoozeUntil,
         sampleBannerDismissed: Boolean(parsed.settings?.sampleBannerDismissed),
         hideAmounts: Boolean(parsed.settings?.hideAmounts),
       },
@@ -817,6 +839,18 @@
     sampleBanner: document.getElementById("sampleBanner"),
     clearSamplesBannerBtn: document.getElementById("clearSamplesBannerBtn"),
     dismissSampleBannerBtn: document.getElementById("dismissSampleBannerBtn"),
+    backupReminderBanner: document.getElementById("backupReminderBanner"),
+    backupReminderText: document.getElementById("backupReminderText"),
+    backupReminderSaveBtn: document.getElementById("backupReminderSaveBtn"),
+    backupReminderSnoozeBtn: document.getElementById("backupReminderSnoozeBtn"),
+    lastBackupStatus: document.getElementById("lastBackupStatus"),
+    shareSummaryImgBtn: document.getElementById("shareSummaryImgBtn"),
+    weekdayTopBadge: document.getElementById("weekdayTopBadge"),
+    weekdayChartWrap: document.getElementById("weekdayChartWrap"),
+    weekdayChartNote: document.getElementById("weekdayChartNote"),
+    balanceGrowthBadge: document.getElementById("balanceGrowthBadge"),
+    balanceLineWrap: document.getElementById("balanceLineWrap"),
+    balanceLineNote: document.getElementById("balanceLineNote"),
 
     balanceValue: document.getElementById("balanceValue"),
     balanceMeta: document.getElementById("balanceMeta"),
@@ -1115,12 +1149,66 @@
     el.privacyToggleBtn.title = hidden ? "Show amounts" : "Hide amounts";
   }
 
+  const ACCENT_HEX = {
+    ink: "#111827",
+    blue: "#2563eb",
+    emerald: "#059669",
+    slate: "#334155",
+  };
+
+  function getActiveAccentHex() {
+    return ACCENT_HEX[state.settings.accent] || ACCENT_HEX.ink;
+  }
+
+  function applyAccentTheme() {
+    const accent = state.settings.accent in ACCENT_HEX ? state.settings.accent : "ink";
+    if (document.documentElement && typeof document.documentElement.setAttribute === "function") {
+      document.documentElement.setAttribute("data-accent", accent);
+    }
+    document.querySelectorAll("[data-accent-pick]").forEach((btn) => {
+      btn.classList.toggle("is-active", btn.dataset.accentPick === accent);
+    });
+  }
+
+  function renderBackupReminder() {
+    const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
+    const now = Date.now();
+    const last = Number(state.settings.lastBackupAt) || 0;
+    const snoozedUntil = Number(state.settings.backupReminderSnoozeUntil) || 0;
+    const hasRealEntry = state.entries.some((e) => !e.isSample);
+
+    if (el.lastBackupStatus) {
+      if (last > 0) {
+        const daysAgo = Math.max(0, Math.floor((now - last) / (24 * 60 * 60 * 1000)));
+        el.lastBackupStatus.textContent =
+          daysAgo === 0
+            ? "Last backup: today. Your entries stay inside this browser."
+            : `Last backup: ${daysAgo} ${daysAgo === 1 ? "day" : "days"} ago. Download a copy anytime for safekeeping.`;
+      } else {
+        el.lastBackupStatus.textContent = "No backup downloaded yet. Save a copy anytime for Excel or safekeeping.";
+      }
+    }
+
+    const overdue = last === 0 ? hasRealEntry : now - last >= THIRTY_DAYS_MS;
+    const show = hasRealEntry && overdue && now >= snoozedUntil;
+    el.backupReminderBanner.hidden = !show;
+    if (show) {
+      const days = last > 0 ? Math.floor((now - last) / (24 * 60 * 60 * 1000)) : 30;
+      el.backupReminderText.textContent =
+        last > 0
+          ? `It's been ${days} days since your last backup. Download a copy for safekeeping?`
+          : "You haven't downloaded a backup yet. Save a copy for safekeeping?";
+    }
+  }
+
   /* ---------------- Rendering ---------------- */
   function renderAll() {
+    applyAccentTheme();
     applyPrivacyMode();
     renderHeader();
     renderCurrencyPrefixes();
     renderSampleBanner();
+    renderBackupReminder();
     renderNoteSuggestions();
     renderFilterCategorySelect();
 
@@ -1827,6 +1915,32 @@
       main.appendChild(tm);
       row.appendChild(dot);
       row.appendChild(main);
+
+      // Allow restoring deleted entries directly from Activity log
+      if (
+        item.kind === "delete" &&
+        item.entrySnapshot &&
+        !state.entries.some((e) => e.id === item.entrySnapshot.id)
+      ) {
+        const restoreBtn = document.createElement("button");
+        restoreBtn.type = "button";
+        restoreBtn.className = "btn btn-subtle btn-sm activity-restore-btn";
+        restoreBtn.textContent = "Restore";
+        restoreBtn.addEventListener("click", () => {
+          const snap = sanitizeEntry(item.entrySnapshot);
+          if (!snap) return;
+          if (!state.entries.some((e) => e.id === snap.id)) {
+            state.entries.push(snap);
+            recordActivity("add", `Restored ${formatMoney(snap.amountCents)} · ${snap.note || snap.category}`);
+            saveState();
+            renderAll();
+            renderHistoryActivityList();
+            showToast("Entry restored");
+          }
+        });
+        row.appendChild(restoreBtn);
+      }
+
       el.histActivityList.appendChild(row);
     }
   }
@@ -2091,6 +2205,8 @@
     renderDonutChart(el.expenseDonutBody, expenses, "expense");
     renderDonutChart(el.incomeDonutBody, incomes, "income");
     renderChart(periodEntries);
+    renderWeekdayChart(periodEntries);
+    renderBalanceGrowthChart();
     renderNoSpendHeatmap();
     renderPaymentMethodSplit(periodEntries);
     renderBreakdownList(el.expenseBreakdownList, expenses, "expense");
@@ -2336,6 +2452,405 @@
     visual.appendChild(center);
     container.appendChild(visual);
     container.appendChild(legend);
+  }
+
+  function renderWeekdayChart(periodEntries) {
+    el.weekdayChartWrap.textContent = "";
+    const labels = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+    const fullNames = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+    const totals = Array(7).fill(0);
+    const counts = Array(7).fill(0);
+
+    for (const e of periodEntries) {
+      if (e.type !== "expense") continue;
+      const d = parseLocalDate(e.date);
+      const idx = (d.getDay() + 6) % 7; // Mon=0..Sun=6
+      totals[idx] += e.amountCents;
+      counts[idx] += 1;
+    }
+
+    const maxVal = Math.max(...totals, 0);
+    if (maxVal === 0) {
+      el.weekdayTopBadge.textContent = "—";
+      el.weekdayChartNote.textContent = "Add expenses to see your busiest spending day.";
+      const empty = document.createElement("div");
+      empty.className = "chart-empty";
+      empty.textContent = "No expenses in this period.";
+      el.weekdayChartWrap.appendChild(empty);
+      return;
+    }
+
+    const topIdx = totals.indexOf(maxVal);
+    const accent = getActiveAccentHex();
+    el.weekdayTopBadge.textContent = `Highest: ${labels[topIdx]}`;
+    el.weekdayChartNote.textContent = `${fullNames[topIdx]} · Spent ${formatMoney(totals[topIdx])} (${counts[topIdx]} ${counts[topIdx] === 1 ? "entry" : "entries"})`;
+
+    const svgNS = "http://www.w3.org/2000/svg";
+    const svgW = 360;
+    const svgH = 164;
+    const padX = 18;
+    const padT = 16;
+    const padB = 28;
+    const plotW = svgW - padX * 2;
+    const plotH = svgH - padT - padB;
+    const slotW = plotW / 7;
+
+    const svg = document.createElementNS(svgNS, "svg");
+    svg.setAttribute("viewBox", `0 0 ${svgW} ${svgH}`);
+    svg.setAttribute("class", "compact-svg");
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", "Spending by day of week bar chart");
+
+    const baseLine = document.createElementNS(svgNS, "line");
+    baseLine.setAttribute("x1", String(padX));
+    baseLine.setAttribute("x2", String(svgW - padX));
+    baseLine.setAttribute("y1", String(padT + plotH));
+    baseLine.setAttribute("y2", String(padT + plotH));
+    baseLine.setAttribute("stroke", "#d4d8df");
+    baseLine.setAttribute("stroke-width", "1");
+    svg.appendChild(baseLine);
+
+    totals.forEach((cents, idx) => {
+      const cx = padX + idx * slotW + slotW / 2;
+      const bw = Math.min(28, slotW * 0.58);
+      const h = cents > 0 ? Math.max(4, (cents / maxVal) * plotH) : 3;
+      const rect = document.createElementNS(svgNS, "rect");
+      rect.setAttribute("x", String(cx - bw / 2));
+      rect.setAttribute("y", String(padT + plotH - h));
+      rect.setAttribute("width", String(bw));
+      rect.setAttribute("height", String(h));
+      rect.setAttribute("rx", "4");
+      rect.setAttribute("fill", cents === 0 ? "#eceef2" : idx === topIdx ? accent : "#cbd5e1");
+      rect.setAttribute("class", "chart-bar");
+      rect.setAttribute("tabindex", "0");
+
+      const updateNote = () => {
+        el.weekdayChartNote.textContent = `${fullNames[idx]} · Spent ${formatMoney(cents)} (${counts[idx]} ${counts[idx] === 1 ? "entry" : "entries"})`;
+      };
+      rect.addEventListener("mouseenter", updateNote);
+      rect.addEventListener("focus", updateNote);
+      rect.addEventListener("click", updateNote);
+      svg.appendChild(rect);
+
+      const lbl = document.createElementNS(svgNS, "text");
+      lbl.setAttribute("x", String(cx));
+      lbl.setAttribute("y", String(svgH - 8));
+      lbl.setAttribute("text-anchor", "middle");
+      lbl.setAttribute("fill", idx === topIdx ? "#111827" : "#6b7280");
+      lbl.setAttribute("font-size", "10.5");
+      lbl.setAttribute("font-weight", idx === topIdx ? "600" : "400");
+      lbl.textContent = labels[idx];
+      svg.appendChild(lbl);
+    });
+
+    el.weekdayChartWrap.appendChild(svg);
+  }
+
+  function renderBalanceGrowthChart() {
+    el.balanceLineWrap.textContent = "";
+    const byMonth = new Map();
+    for (const e of state.entries) {
+      const m = e.date.slice(0, 7);
+      byMonth.set(m, (byMonth.get(m) || 0) + (e.type === "income" ? e.amountCents : -e.amountCents));
+    }
+
+    const months = [...byMonth.keys()].sort((a, b) => a.localeCompare(b)).slice(-12);
+    if (months.length === 0) {
+      el.balanceGrowthBadge.textContent = "—";
+      el.balanceLineNote.textContent = "Your balance trend will appear once you add entries.";
+      const empty = document.createElement("div");
+      empty.className = "chart-empty";
+      empty.textContent = "No history yet.";
+      el.balanceLineWrap.appendChild(empty);
+      return;
+    }
+
+    const startOpening =
+      (Number.isFinite(state.settings.openingCashCents) ? state.settings.openingCashCents : 0) +
+      (Number.isFinite(state.settings.openingUpiCents) ? state.settings.openingUpiCents : 0);
+
+    // Include any earlier months outside the 12-month display window in running baseline
+    let running = startOpening;
+    const allSorted = [...byMonth.keys()].sort((a, b) => a.localeCompare(b));
+    const cutoff = months[0];
+    for (const m of allSorted) {
+      if (m < cutoff) running += byMonth.get(m);
+    }
+
+    const points = months.map((m) => {
+      running += byMonth.get(m);
+      return { month: m, label: formatShortMonth(m).split(" ")[0], fullLabel: formatShortMonth(m), value: running };
+    });
+
+    const latest = points[points.length - 1];
+    const first = points[0];
+    const delta = latest.value - first.value;
+    const accent = getActiveAccentHex();
+
+    el.balanceGrowthBadge.classList.remove("is-positive", "is-negative");
+    if (points.length > 1) {
+      el.balanceGrowthBadge.textContent = delta >= 0 ? `+ ${formatMoney(delta)}` : formatMoney(delta);
+      el.balanceGrowthBadge.classList.add(delta >= 0 ? "is-positive" : "is-negative");
+    } else {
+      el.balanceGrowthBadge.textContent = formatMoney(latest.value);
+    }
+    el.balanceLineNote.textContent = `${latest.fullLabel} · Balance ${formatMoney(latest.value)}`;
+
+    const minV = Math.min(0, ...points.map((p) => p.value));
+    const maxV = Math.max(100, ...points.map((p) => p.value));
+    const span = Math.max(100, maxV - minV);
+
+    const svgNS = "http://www.w3.org/2000/svg";
+    const svgW = 360;
+    const svgH = 164;
+    const padL = 18;
+    const padR = 18;
+    const padT = 18;
+    const padB = 28;
+    const plotW = svgW - padL - padR;
+    const plotH = svgH - padT - padB;
+
+    const getX = (i) =>
+      points.length === 1 ? padL + plotW / 2 : padL + (i / (points.length - 1)) * plotW;
+    const getY = (val) => padT + plotH - ((val - minV) / span) * plotH;
+
+    const svg = document.createElementNS(svgNS, "svg");
+    svg.setAttribute("viewBox", `0 0 ${svgW} ${svgH}`);
+    svg.setAttribute("class", "compact-svg");
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", "Cumulative balance growth line chart");
+
+    // Zero baseline
+    const zeroY = getY(0);
+    const zeroLine = document.createElementNS(svgNS, "line");
+    zeroLine.setAttribute("x1", String(padL));
+    zeroLine.setAttribute("x2", String(svgW - padR));
+    zeroLine.setAttribute("y1", String(zeroY));
+    zeroLine.setAttribute("y2", String(zeroY));
+    zeroLine.setAttribute("stroke", "#d4d8df");
+    zeroLine.setAttribute("stroke-dasharray", "3 3");
+    zeroLine.setAttribute("stroke-width", "1");
+    svg.appendChild(zeroLine);
+
+    if (points.length > 1) {
+      const coords = points.map((p, i) => `${getX(i).toFixed(1)},${getY(p.value).toFixed(1)}`);
+      const areaPath = `M ${getX(0).toFixed(1)},${zeroY.toFixed(1)} L ${coords.join(" L ")} L ${getX(points.length - 1).toFixed(1)},${zeroY.toFixed(1)} Z`;
+      const area = document.createElementNS(svgNS, "path");
+      area.setAttribute("d", areaPath);
+      area.setAttribute("fill", accent);
+      area.setAttribute("opacity", "0.09");
+      svg.appendChild(area);
+
+      const poly = document.createElementNS(svgNS, "polyline");
+      poly.setAttribute("points", coords.join(" "));
+      poly.setAttribute("fill", "none");
+      poly.setAttribute("stroke", accent);
+      poly.setAttribute("stroke-width", "2.4");
+      poly.setAttribute("stroke-linejoin", "round");
+      poly.setAttribute("stroke-linecap", "round");
+      svg.appendChild(poly);
+    }
+
+    points.forEach((p, i) => {
+      const x = getX(i);
+      const y = getY(p.value);
+      const dot = document.createElementNS(svgNS, "circle");
+      dot.setAttribute("cx", String(x));
+      dot.setAttribute("cy", String(y));
+      dot.setAttribute("r", "4.5");
+      dot.setAttribute("fill", "#ffffff");
+      dot.setAttribute("stroke", accent);
+      dot.setAttribute("stroke-width", "2.2");
+      dot.setAttribute("class", "chart-bar");
+      dot.setAttribute("tabindex", "0");
+      const updateNote = () => {
+        el.balanceLineNote.textContent = `${p.fullLabel} · Balance ${formatMoney(p.value)}`;
+      };
+      dot.addEventListener("mouseenter", updateNote);
+      dot.addEventListener("focus", updateNote);
+      dot.addEventListener("click", updateNote);
+      svg.appendChild(dot);
+
+      if (points.length <= 6 || i === 0 || i === points.length - 1 || i % 2 === 0) {
+        const lbl = document.createElementNS(svgNS, "text");
+        lbl.setAttribute("x", String(x));
+        lbl.setAttribute("y", String(svgH - 8));
+        lbl.setAttribute("text-anchor", "middle");
+        lbl.setAttribute("fill", "#6b7280");
+        lbl.setAttribute("font-size", "10.5");
+        lbl.textContent = p.label;
+        svg.appendChild(lbl);
+      }
+    });
+
+    el.balanceLineWrap.appendChild(svg);
+  }
+
+  /* ---------------- Shareable Summary Image (PNG) ---------------- */
+  function drawRoundRectPath(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    if (typeof ctx.roundRect === "function") {
+      ctx.roundRect(x, y, w, h, r);
+      return;
+    }
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function shareSummaryImage() {
+    if (typeof document.createElement !== "function") return;
+    const canvas = document.createElement("canvas");
+    if (!canvas || typeof canvas.getContext !== "function") {
+      showToast("Summary image export is not supported in this browser");
+      return;
+    }
+    canvas.width = 1080;
+    canvas.height = 1350;
+    const ctx = canvas.getContext("2d");
+    const accent = getActiveAccentHex();
+    const periodEntries = getPeriodEntries();
+    const totals = computeTotals(periodEntries);
+    const wallet = computeWalletBalances();
+    const hasOpening = wallet.openingCashCents !== 0 || wallet.openingUpiCents !== 0;
+    const bal = ui.period === "all" || hasOpening ? wallet.totalCents : totals.balanceCents;
+    const split = computeMethodSplits(periodEntries);
+    const cashNow = ui.period === "all" || hasOpening ? wallet.cashCents : split.cashIn - split.cashOut;
+    const upiNow = ui.period === "all" || hasOpening ? wallet.upiCents : split.upiIn - split.upiOut;
+
+    // Pure white canvas
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, 1080, 1350);
+
+    // Top accent bar
+    ctx.fillStyle = accent;
+    ctx.fillRect(0, 0, 1080, 14);
+
+    // Header
+    ctx.fillStyle = "#111827";
+    ctx.font = "700 54px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
+    ctx.fillText("Daybook", 76, 130);
+    ctx.fillStyle = "#6b7280";
+    ctx.font = "500 32px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
+    ctx.fillText(`Summary · ${formatMonthTitle(ui.period)}`, 76, 178);
+
+    // Balance card
+    drawRoundRectPath(ctx, 76, 232, 928, 224, 28);
+    ctx.fillStyle = "#f8f9fb";
+    ctx.fill();
+    ctx.strokeStyle = "#e6e8ec";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.fillStyle = "#6b7280";
+    ctx.font = "500 28px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
+    ctx.fillText("Balance", 120, 294);
+    ctx.fillStyle = bal < 0 ? "#b91c1c" : "#111827";
+    ctx.font = "700 72px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
+    ctx.fillText(formatMoney(bal), 120, 376);
+    ctx.fillStyle = "#4b5563";
+    ctx.font = "500 26px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
+    ctx.fillText(`Cash in hand: ${formatMoney(cashNow)}   ·   UPI / Bank: ${formatMoney(upiNow)}`, 120, 424);
+
+    // Received & Spent cards
+    const drawHalf = (x, label, value, color) => {
+      drawRoundRectPath(ctx, x, 488, 448, 172, 24);
+      ctx.fillStyle = "#ffffff";
+      ctx.fill();
+      ctx.strokeStyle = "#e6e8ec";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = "#6b7280";
+      ctx.font = "500 26px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
+      ctx.fillText(label, x + 36, 546);
+      ctx.fillStyle = color;
+      ctx.font = "700 50px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
+      ctx.fillText(value, x + 36, 616);
+    };
+    drawHalf(76, "Received", formatMoney(totals.incomeCents), "#047857");
+    drawHalf(556, "Spent", formatMoney(totals.expenseCents), "#b91c1c");
+
+    // Top Categories
+    ctx.fillStyle = "#111827";
+    ctx.font = "700 36px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
+    ctx.fillText("Top spending categories", 76, 742);
+
+    const expenses = periodEntries.filter((e) => e.type === "expense");
+    const byCat = new Map();
+    for (const e of expenses) {
+      byCat.set(e.category, (byCat.get(e.category) || 0) + e.amountCents);
+    }
+    const topCats = [...byCat.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
+    const expTotal = totals.expenseCents || 1;
+
+    if (topCats.length === 0) {
+      ctx.fillStyle = "#6b7280";
+      ctx.font = "400 28px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
+      ctx.fillText("No expenses recorded in this period.", 76, 816);
+    } else {
+      let y = 804;
+      for (const [cat, cents] of topCats) {
+        const pct = Math.round((cents / expTotal) * 100);
+        const col = getCategoryColor(cat, "expense");
+        ctx.fillStyle = "#111827";
+        ctx.font = "600 30px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
+        ctx.fillText(cat, 76, y);
+        const amtLabel = `${formatMoney(cents)} (${pct}%)`;
+        ctx.textAlign = "right";
+        ctx.fillStyle = "#4b5563";
+        ctx.fillText(amtLabel, 1004, y);
+        ctx.textAlign = "left";
+
+        drawRoundRectPath(ctx, 76, y + 18, 928, 22, 11);
+        ctx.fillStyle = "#f1f3f5";
+        ctx.fill();
+        drawRoundRectPath(ctx, 76, y + 18, Math.max(22, Math.round((928 * pct) / 100)), 22, 11);
+        ctx.fillStyle = col;
+        ctx.fill();
+        y += 90;
+      }
+    }
+
+    // Footer watermark
+    ctx.strokeStyle = "#e6e8ec";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(76, 1246);
+    ctx.lineTo(1004, 1246);
+    ctx.stroke();
+    ctx.fillStyle = "#9ca3af";
+    ctx.font = "500 24px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
+    ctx.fillText(`Daybook · Generated ${getTodayStr()}`, 76, 1296);
+
+    const filename = `daybook-summary-${ui.period === "all" ? getTodayStr() : ui.period}.png`;
+    if (typeof canvas.toBlob === "function") {
+      canvas.toBlob(async (blob) => {
+        if (!blob) return;
+        try {
+          if (typeof File !== "undefined" && navigator.canShare && navigator.share) {
+            const file = new File([blob], filename, { type: "image/png" });
+            if (navigator.canShare({ files: [file] })) {
+              await navigator.share({ title: `Daybook Summary · ${formatMonthTitle(ui.period)}`, files: [file] });
+              return;
+            }
+          }
+        } catch {
+          // User cancelled share or unsupported — fall back silently to download
+        }
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast("Summary image saved");
+      }, "image/png");
+    }
   }
 
   let selectedHeatmapDate = "";
@@ -3523,7 +4038,7 @@
     if (idx === -1) return;
     const removed = state.entries[idx];
     state.entries.splice(idx, 1);
-    recordActivity("delete", `Deleted ${formatMoney(removed.amountCents)} · ${removed.note || removed.category}`);
+    recordActivity("delete", `Deleted ${formatMoney(removed.amountCents)} · ${removed.note || removed.category}`, removed);
     saveState();
     renderAll();
 
@@ -3702,6 +4217,10 @@
       [header, ...rows].map((row) => row.map(escapeCsvCell).join(",")).join("\r\n");
 
     downloadFile(`daybook-entries-${getTodayStr()}.csv`, csv, "text/csv;charset=utf-8");
+    state.settings.lastBackupAt = Date.now();
+    state.settings.backupReminderSnoozeUntil = 0;
+    saveState();
+    renderBackupReminder();
     showToast("CSV downloaded");
   }
 
@@ -3717,6 +4236,10 @@
       JSON.stringify(payload, null, 2),
       "application/json"
     );
+    state.settings.lastBackupAt = Date.now();
+    state.settings.backupReminderSnoozeUntil = 0;
+    saveState();
+    renderBackupReminder();
     setSettingsStatus("Backup file downloaded.");
   }
 
@@ -3773,6 +4296,15 @@
           }
           if (Number.isFinite(source.settings.openingUpiCents)) {
             state.settings.openingUpiCents = Math.round(source.settings.openingUpiCents);
+          }
+          if (source.settings.accent && source.settings.accent in ACCENT_HEX) {
+            state.settings.accent = source.settings.accent;
+          }
+          if (Number.isFinite(source.settings.lastBackupAt) && source.settings.lastBackupAt > 0) {
+            state.settings.lastBackupAt = Math.round(source.settings.lastBackupAt);
+          }
+          if (Number.isFinite(source.settings.backupReminderSnoozeUntil)) {
+            state.settings.backupReminderSnoozeUntil = Math.round(source.settings.backupReminderSnoozeUntil);
           }
           state.settings.sampleBannerDismissed = Boolean(source.settings.sampleBannerDismissed);
           state.settings.hideAmounts = Boolean(source.settings.hideAmounts);
@@ -3876,9 +4408,35 @@
       applyPrivacyMode();
     });
 
-    // Printable report / PDF
+    // Printable report / PDF & shareable summary image
     el.printReportBtn.addEventListener("click", prepareAndPrintReport);
     el.footerPrintBtn.addEventListener("click", prepareAndPrintReport);
+    el.shareSummaryImgBtn.addEventListener("click", shareSummaryImage);
+
+    // Monthly backup reminder actions
+    el.backupReminderSaveBtn.addEventListener("click", exportJson);
+    el.backupReminderSnoozeBtn.addEventListener("click", () => {
+      state.settings.backupReminderSnoozeUntil = Date.now() + 30 * 24 * 60 * 60 * 1000;
+      saveState();
+      renderBackupReminder();
+      showToast("We'll remind you again next month");
+    });
+
+    // Accent color picker
+    document.querySelectorAll("[data-accent-pick]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const pick = btn.dataset.accentPick;
+        if (pick && pick in ACCENT_HEX) {
+          state.settings.accent = pick;
+          saveState();
+          applyAccentTheme();
+          if (ui.view === "summary") {
+            renderWeekdayChart(getPeriodEntries());
+            renderBalanceGrowthChart();
+          }
+        }
+      });
+    });
 
     // Plans: Recurring entries
     el.recType.addEventListener("change", () => {
