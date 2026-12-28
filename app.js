@@ -5109,7 +5109,9 @@
     // Gentle keyboard shortcuts
     document.addEventListener("keydown", (ev) => {
       if (ev.key === "Escape") {
-        if (!el.historyModal.hidden) closeModal(el.historyModal);
+        const botModalEl = document.getElementById("botModal");
+        if (botModalEl && !botModalEl.hidden) closeModal(botModalEl);
+        else if (!el.historyModal.hidden) closeModal(el.historyModal);
         else if (!el.walletModal.hidden) closeModal(el.walletModal);
         else if (!el.editModal.hidden) closeModal(el.editModal);
         else if (!el.settingsModal.hidden) closeModal(el.settingsModal);
@@ -5119,7 +5121,11 @@
 
       const tag = document.activeElement?.tagName;
       const isTyping = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
-      const modalOpen = !el.editModal.hidden || !el.settingsModal.hidden || !el.walletModal.hidden || !el.historyModal.hidden;
+      const botOpen = (() => {
+        const bm = document.getElementById("botModal");
+        return bm ? !bm.hidden : false;
+      })();
+      const modalOpen = !el.editModal.hidden || !el.settingsModal.hidden || !el.walletModal.hidden || !el.historyModal.hidden || botOpen;
       if (isTyping || modalOpen || ev.ctrlKey || ev.metaKey || ev.altKey) return;
 
       if (ev.key === "n" || ev.key === "N") {
@@ -5365,6 +5371,109 @@
         el.cloudBadge.textContent = "Local only";
         el.footerCloudBtn.textContent = "Cloud: Off";
       }
+    },
+  };
+
+  /* ---------------- Bridge for Daybook Bot (Option A) ---------------- */
+  window.DaybookBotAPI = {
+    getContext() {
+      const today = getTodayStr();
+      const monthStr = toMonthStr(new Date());
+      const prevMonthStr = shiftMonth(monthStr, -1);
+      const wallet = computeWalletBalances();
+      const dueRecurring = state.recurring.filter((r) => isRecurringDue(r));
+      return {
+        state,
+        period: ui.period,
+        today,
+        yesterday: getOffsetDateStr(-1),
+        monthStr,
+        prevMonthStr,
+        currency: state.settings.currency,
+        wallet,
+        dueRecurring,
+        monthEntries: state.entries.filter((e) => e.date.startsWith(monthStr)),
+        prevMonthEntries: state.entries.filter((e) => e.date.startsWith(prevMonthStr)),
+        periodEntries: getPeriodEntries(),
+      };
+    },
+    formatMoney,
+    formatMonthTitle,
+    formatShortDay,
+    getCategoryColor,
+    getCategories,
+    computeTotals,
+    addEntry({ type, amountCents, note, category, method, date }) {
+      const entry = {
+        id: generateId(),
+        type: type === "income" ? "income" : "expense",
+        amountCents: Math.round(amountCents),
+        note: String(note || "").trim().slice(0, 100),
+        category: String(category || "Other").trim().slice(0, 30),
+        date: date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : getTodayStr(),
+        method: PAYMENT_METHODS.includes(method) ? method : "UPI / Bank",
+        createdAt: Date.now(),
+        isSample: false,
+      };
+      state.entries.push(entry);
+      recordActivity(
+        "add",
+        `Bot added ${entry.type === "income" ? "+" : "−"}${formatMoney(entry.amountCents)} · ${entry.note || entry.category} (${entry.method})`
+      );
+      saveState();
+      const m = entry.date.slice(0, 7);
+      if (ui.period !== "all" && ui.period !== m) ui.period = m;
+      renderAll();
+      return entry;
+    },
+    deleteEntryById(id) {
+      const idx = state.entries.findIndex((e) => e.id === id);
+      if (idx === -1) return false;
+      const removed = state.entries[idx];
+      state.entries.splice(idx, 1);
+      recordActivity("delete", `Undid ${formatMoney(removed.amountCents)} · ${removed.note || removed.category}`, removed);
+      saveState();
+      renderAll();
+      return true;
+    },
+    transferCashUpi(direction, amountCents) {
+      // direction: "withdraw" (UPI -> Cash) | "deposit" (Cash -> UPI)
+      const amt = Math.round(amountCents);
+      if (!amt || amt <= 0) return null;
+      if (direction === "withdraw") {
+        state.settings.openingCashCents = (state.settings.openingCashCents || 0) + amt;
+        state.settings.openingUpiCents = (state.settings.openingUpiCents || 0) - amt;
+        recordActivity("edit", `Transfer UPI / Bank → Cash in hand · ${formatMoney(amt)}`);
+      } else {
+        state.settings.openingCashCents = (state.settings.openingCashCents || 0) - amt;
+        state.settings.openingUpiCents = (state.settings.openingUpiCents || 0) + amt;
+        recordActivity("edit", `Transfer Cash in hand → UPI / Bank · ${formatMoney(amt)}`);
+      }
+      saveState();
+      renderAll();
+      return computeWalletBalances();
+    },
+    logRecurring(recId) {
+      logRecurringNow(recId);
+    },
+    openEdit(id) {
+      const bm = document.getElementById("botModal");
+      if (bm) bm.hidden = true;
+      openEditModal(id);
+    },
+    goToView(viewName, filterCategory = null) {
+      const bm = document.getElementById("botModal");
+      if (bm) bm.hidden = true;
+      ui.view = viewName === "summary" || viewName === "plans" ? viewName : "log";
+      if (filterCategory) {
+        ui.filterType = "expense";
+        ui.filterCategory = filterCategory;
+        ui.searchQuery = "";
+        el.searchInput.value = "";
+        syncFilterTypeButtons();
+      }
+      renderAll();
+      window.scrollTo({ top: 0, behavior: "smooth" });
     },
   };
 

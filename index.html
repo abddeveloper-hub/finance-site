@@ -1045,6 +1045,83 @@
     </div>
   </div>
 
+  <!-- Floating Daybook Bot Launcher (Option A) -->
+  <button type="button" class="bot-fab" id="botFabBtn" aria-label="Open Daybook Bot" aria-haspopup="dialog" aria-controls="botModal">
+    <span class="bot-fab-avatar" aria-hidden="true">
+      <svg viewBox="0 0 32 32" width="24" height="24">
+        <circle cx="16" cy="16" r="15" fill="var(--accent)" />
+        <circle class="bot-eye" cx="11.5" cy="16" r="2.6" fill="#ffffff" />
+        <circle class="bot-eye bot-eye-r" cx="20.5" cy="16" r="2.6" fill="#10b981" />
+      </svg>
+      <span class="bot-live-dot"></span>
+    </span>
+    <span class="bot-fab-label">Ask Bot</span>
+  </button>
+
+  <!-- Daybook Bot Slide-Up Chat Sheet -->
+  <div class="modal-backdrop bot-backdrop" id="botModal" hidden role="dialog" aria-modal="true" aria-labelledby="botModalTitle">
+    <div class="modal-card bot-sheet">
+      <div class="sheet-handle" aria-hidden="true"></div>
+
+      <div class="bot-header">
+        <div class="bot-header-left">
+          <div class="bot-header-avatar" aria-hidden="true">
+            <svg viewBox="0 0 36 36" width="36" height="36">
+              <circle cx="18" cy="18" r="17" fill="var(--accent)" />
+              <circle class="bot-eye" cx="13" cy="18" r="3" fill="#ffffff" />
+              <circle class="bot-eye bot-eye-r" cx="23" cy="18" r="3" fill="#10b981" />
+            </svg>
+            <span class="bot-live-dot"></span>
+          </div>
+          <div>
+            <h2 class="bot-title" id="botModalTitle">Daybook Bot</h2>
+            <p class="bot-subtitle" id="botStatusSubtitle">Offline assistant · instant replies</p>
+          </div>
+        </div>
+
+        <div class="bot-header-actions">
+          <button type="button" class="btn btn-link btn-sm" id="botClearChatBtn" title="Clear conversation">Clear</button>
+          <button type="button" class="icon-btn" data-close-modal="botModal" aria-label="Close Daybook Bot">
+            <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 5l10 10M15 5l-10 10" /></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="bot-messages" id="botMessages" aria-live="polite"></div>
+
+      <div class="bot-chips-bar" id="botChipsBar" aria-label="Quick suggestions">
+        <button type="button" class="bot-chip" data-bot-prompt="wallet split">Wallet split</button>
+        <button type="button" class="bot-chip" data-bot-prompt="spent today">Today</button>
+        <button type="button" class="bot-chip" data-bot-prompt="where did my money go">Top categories</button>
+        <button type="button" class="bot-chip" data-bot-prompt="compare last month">Compare month</button>
+        <button type="button" class="bot-chip" data-bot-prompt="bills due">Bills due</button>
+        <button type="button" class="bot-chip" data-bot-prompt="who owes me">Who owes me?</button>
+        <button type="button" class="bot-chip" data-bot-prompt="help">What can you do?</button>
+      </div>
+
+      <form id="botChatForm" class="bot-input-bar" autocomplete="off">
+        <input
+          type="text"
+          id="botChatInput"
+          class="bot-input"
+          placeholder="Say: spent 150 lunch cash  or  ask me..."
+          aria-label="Message Daybook Bot"
+        />
+        <button type="button" class="bot-mic-btn" id="botMicBtn" aria-label="Voice input" title="Speak your entry" hidden>
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="9" y="3" width="6" height="11" rx="3" />
+            <path d="M5 10a7 7 0 0014 0M12 17v4M9 21h6" />
+          </svg>
+        </button>
+        <button type="submit" class="bot-send-btn" id="botSendBtn" aria-label="Send message">
+          <svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 10h12M11 5l5 5-5 5" />
+          </svg>
+        </button>
+      </form>
+    </div>
+  </div>
+
   <!-- Undo / Confirmation Toast -->
   <div class="toast" id="toast" role="status" aria-live="polite" hidden>
     <span id="toastMessage"></span>
@@ -1052,6 +1129,7 @@
   </div>
 
   <script src="app.js"></script>
+  <script src="bot.js"></script>
   <script type="module" src="firebase-sync.js"></script>
 </body>
 </html>

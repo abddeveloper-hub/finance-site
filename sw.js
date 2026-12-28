@@ -1,9 +1,10 @@
-const CACHE_NAME = "daybook-cache-v12";
+const CACHE_NAME = "daybook-cache-v13";
 const ASSETS = [
   "./",
   "./index.html",
   "./styles.css",
   "./app.js",
+  "./bot.js",
   "./firebase-sync.js",
   "./manifest.json",
   "./privacy.html",
